@@ -175,26 +175,25 @@ fun HomeScreen(
         searchQuery.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     }
 
-    val periodNotas = remember(selectedDateFilter, dateOffset, queryTokens, notas) {
+    val targetYear = targetCalendar.get(java.util.Calendar.YEAR)
+    val targetDayOfYear = targetCalendar.get(java.util.Calendar.DAY_OF_YEAR)
+    val targetMonth = targetCalendar.get(java.util.Calendar.MONTH)
+
+    val periodNotas = remember(selectedDateFilter, dateOffset, queryTokens, notas, targetCalendar.timeInMillis) {
         notas.filter { nota ->
             val matchesDate = if (selectedDateFilter == "All Time") true else {
-                try {
-                    val date = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale("id", "ID")).parse(nota.date)
-                        ?: java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).parse(nota.date)
-                    if (date == null) false
-                    else {
-                        val cal = java.util.Calendar.getInstance()
-                        cal.time = date
-                        when (selectedDateFilter) {
-                            "Harian" -> cal.get(java.util.Calendar.DAY_OF_YEAR) == targetCalendar.get(java.util.Calendar.DAY_OF_YEAR) &&
-                                cal.get(java.util.Calendar.YEAR) == targetCalendar.get(java.util.Calendar.YEAR)
-                            "Bulanan" -> cal.get(java.util.Calendar.MONTH) == targetCalendar.get(java.util.Calendar.MONTH) &&
-                                cal.get(java.util.Calendar.YEAR) == targetCalendar.get(java.util.Calendar.YEAR)
-                            "Tahunan" -> cal.get(java.util.Calendar.YEAR) == targetCalendar.get(java.util.Calendar.YEAR)
-                            else -> true
-                        }
+                val notaCal = parseNotaToCalendar(nota.date, nota.id)
+                if (notaCal == null) false
+                else {
+                    when (selectedDateFilter) {
+                        "Harian" -> notaCal.get(java.util.Calendar.DAY_OF_YEAR) == targetDayOfYear &&
+                            notaCal.get(java.util.Calendar.YEAR) == targetYear
+                        "Bulanan" -> notaCal.get(java.util.Calendar.MONTH) == targetMonth &&
+                            notaCal.get(java.util.Calendar.YEAR) == targetYear
+                        "Tahunan" -> notaCal.get(java.util.Calendar.YEAR) == targetYear
+                        else -> true
                     }
-                } catch (e: Exception) { false }
+                }
             }
 
             val matchesSearch = if (queryTokens.isEmpty()) true else {
@@ -219,49 +218,119 @@ fun HomeScreen(
         }
     }
 
-    val totalOmzet = remember(periodNotas) {
-        periodNotas.filter { it.status.equals("Lunas", ignoreCase = true) }.sumOf { nota ->
+    // Context notas menyesuaikan filter pembayaran bila difilter
+    val contextNotas = remember(periodNotas, selectedPaymentFilter) {
+        if (selectedPaymentFilter == "Semua") {
+            periodNotas
+        } else {
+            periodNotas.filter { getPaymentCategory(it.paymentMethod).equals(selectedPaymentFilter, ignoreCase = true) }
+        }
+    }
+
+    val totalOmzet = remember(contextNotas) {
+        contextNotas.filter { it.status.equals("Lunas", ignoreCase = true) }.sumOf { nota ->
             nota.calculateSubtotal()
         }
     }
 
-    val totalPiutang = remember(periodNotas) {
-        periodNotas.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }.sumOf { nota ->
+    val totalPiutang = remember(contextNotas) {
+        contextNotas.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }.sumOf { nota ->
             nota.calculateSubtotal()
         }
     }
 
-    val countNotaDibuat = remember(periodNotas) { periodNotas.size }
-    val countSudahDiambil = remember(periodNotas) { periodNotas.count { it.isPickedUp } }
-    val countSudahLunas = remember(periodNotas) { periodNotas.count { it.status.equals("Lunas", ignoreCase = true) } }
+    val countNotaDibuat = remember(contextNotas) { contextNotas.size }
+    val countSudahDiambil = remember(contextNotas) { contextNotas.count { it.isPickedUp } }
+    val countSudahLunas = remember(contextNotas) { contextNotas.count { it.status.equals("Lunas", ignoreCase = true) } }
 
-    val filteredNotas = remember(periodNotas, selectedStatusFilter, selectedPaymentFilter) {
-        val list = periodNotas.filter { nota ->
-            val matchesStatus = when (selectedStatusFilter) {
+    val filteredNotas = remember(contextNotas, selectedStatusFilter) {
+        val list = contextNotas.filter { nota ->
+            when (selectedStatusFilter) {
                 "Lunas" -> nota.status.equals("Lunas", ignoreCase = true)
                 "Tagihan" -> nota.status.equals("Tagihan", ignoreCase = true) || nota.status.equals("Piutang", ignoreCase = true)
                 "Belum Diambil" -> !nota.isPickedUp
                 "Sudah Diambil" -> nota.isPickedUp
                 else -> true
             }
-
-            val matchesPayment = when (selectedPaymentFilter) {
-                "Semua" -> true
-                else -> getPaymentCategory(nota.paymentMethod).equals(selectedPaymentFilter, ignoreCase = true)
-            }
-
-            matchesStatus && matchesPayment
         }
 
         list.sortedWith(
             compareByDescending<Nota> { nota ->
-                try {
-                    java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale("id", "ID")).parse(nota.date)?.time
-                        ?: java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).parse(nota.date)?.time
-                        ?: 0L
-                } catch (e: Exception) { 0L }
+                val cal = parseNotaToCalendar(nota.date, nota.id)
+                cal?.timeInMillis ?: 0L
             }.thenByDescending { it.id }
         )
+    }
+
+    val omzetLabel = remember(selectedDateFilter, dateOffset) {
+        when (selectedDateFilter) {
+            "Harian" -> when (dateOffset) {
+                0 -> "Omzet Hari Ini"
+                -1 -> "Omzet Kemarin"
+                else -> "Omzet Harian"
+            }
+            "Bulanan" -> when (dateOffset) {
+                0 -> "Omzet Bulan Ini"
+                -1 -> "Omzet Bulan Lalu"
+                else -> "Omzet Bulanan"
+            }
+            "Tahunan" -> when (dateOffset) {
+                0 -> "Omzet Tahun Ini"
+                -1 -> "Omzet Tahun Lalu"
+                else -> "Omzet Tahunan"
+            }
+            else -> "Total Omzet Lunas"
+        }
+    }
+
+    val tagihanLabel = remember(selectedDateFilter, dateOffset) {
+        when (selectedDateFilter) {
+            "Harian" -> when (dateOffset) {
+                0 -> "Tagihan Hari Ini"
+                -1 -> "Tagihan Kemarin"
+                else -> "Tagihan Harian"
+            }
+            "Bulanan" -> when (dateOffset) {
+                0 -> "Tagihan Bulan Ini"
+                -1 -> "Tagihan Bulan Lalu"
+                else -> "Tagihan Bulanan"
+            }
+            "Tahunan" -> when (dateOffset) {
+                0 -> "Tagihan Tahun Ini"
+                -1 -> "Tagihan Tahun Lalu"
+                else -> "Tagihan Tahunan"
+            }
+            else -> "Total Tagihan"
+        }
+    }
+
+    val activeFilterBadge = remember(selectedDateFilter, dateOffset, periodLabel, selectedPaymentFilter, queryTokens) {
+        if (queryTokens.isNotEmpty()) {
+            "Hasil Cari"
+        } else {
+            val base = when (selectedDateFilter) {
+                "Harian" -> when (dateOffset) {
+                    0 -> "Hari Ini"
+                    -1 -> "Kemarin"
+                    1 -> "Besok"
+                    else -> periodLabel
+                }
+                "Bulanan" -> when (dateOffset) {
+                    0 -> "Bulan Ini"
+                    -1 -> "Bulan Lalu"
+                    1 -> "Bulan Depan"
+                    else -> periodLabel
+                }
+                "Tahunan" -> when (dateOffset) {
+                    0 -> "Tahun Ini"
+                    -1 -> "Tahun Lalu"
+                    1 -> "Tahun Depan"
+                    else -> periodLabel
+                }
+                else -> "Semua Waktu"
+            }
+            if (selectedPaymentFilter != "Semua") "$base • $selectedPaymentFilter" else base
+        }
     }
 
     Scaffold(
@@ -336,7 +405,7 @@ fun HomeScreen(
                                 border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.35f))
                             ) {
                                 Text(
-                                    if (queryTokens.isNotEmpty()) "Filter Cari" else "Aktif",
+                                    activeFilterBadge,
                                     style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
                                     color = AccentEmerald,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -352,7 +421,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("Total Omzet Lunas", style = NotaTheme.typography.label.copy(fontSize = 10.5.sp), color = TextGray)
+                                Text(omzetLabel, style = NotaTheme.typography.label.copy(fontSize = 10.5.sp), color = TextGray)
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     "Rp ${formatCurrency(totalOmzet)}",
@@ -361,7 +430,7 @@ fun HomeScreen(
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Total Tagihan", style = NotaTheme.typography.label.copy(fontSize = 10.5.sp), color = TextGray)
+                                Text(tagihanLabel, style = NotaTheme.typography.label.copy(fontSize = 10.5.sp), color = TextGray)
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     "Rp ${formatCurrency(totalPiutang)}",
@@ -1406,4 +1475,56 @@ fun Nota.calculateSubtotal(): Long {
         total.replace(Regex("[^0-9]"), "").toLong()
     } catch (e: Exception) { 0L }
     return (totalVal - shippingCost + discount).coerceAtLeast(0L)
+}
+
+private fun parseNotaToCalendar(dateStr: String, notaId: String = ""): java.util.Calendar? {
+    val clean = dateStr.trim()
+    val formats = listOf(
+        "dd MMM yyyy",
+        "dd MMMM yyyy",
+        "d MMM yyyy",
+        "d MMMM yyyy",
+        "yyyy-MM-dd",
+        "dd/MM/yyyy",
+        "dd-MM-yyyy"
+    )
+    val locales = listOf(
+        java.util.Locale("id", "ID"),
+        java.util.Locale.US,
+        java.util.Locale.getDefault()
+    )
+    if (clean.isNotEmpty()) {
+        for (f in formats) {
+            for (loc in locales) {
+                try {
+                    val sdf = java.text.SimpleDateFormat(f, loc)
+                    sdf.isLenient = true
+                    val parsed = sdf.parse(clean)
+                    if (parsed != null) {
+                        return java.util.Calendar.getInstance().apply { time = parsed }
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+        val noDot = clean.replace(".", "")
+        if (noDot != clean) {
+            for (f in formats) {
+                for (loc in locales) {
+                    try {
+                        val sdf = java.text.SimpleDateFormat(f, loc)
+                        sdf.isLenient = true
+                        val parsed = sdf.parse(noDot)
+                        if (parsed != null) {
+                            return java.util.Calendar.getInstance().apply { time = parsed }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+    val timestamp = notaId.removePrefix("NOTA_").toLongOrNull()
+    if (timestamp != null && timestamp > 0L) {
+        return java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
+    }
+    return null
 }

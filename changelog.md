@@ -4,6 +4,19 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.8.9] — Tombol Simpan Dinamis Anti-Ketutup Keyboard (2026-11-29)
+- **Tombol Simpan Dinamis & Pinned di Atas Keyboard**: Memperbaiki formulir **Tambah / Edit Produk** (`ProductFormDialog`) dan **Tambah / Edit Pelanggan** (`CustomerFormDialog`) menjadi *floating window* responsif dengan header tetap, area isi form yang dapat digulir bebas, serta bar tombol **Batal & Simpan** yang selalu menempel tepat di atas keyboard saat keyboard terbuka.
+- **Penyesuaian Inset Keyboard Otomatis**: Memperbarui `FloatingWindowOverlay` menggunakan `WindowInsets.systemBars.union(WindowInsets.ime)` dengan margin dinamis saat keyboard aktif agar jendela form, **Buat Nota**, maupun **Profil Bisnis** tidak pernah tertutup keyboard.
+
+---
+
+## [v1.8.8] — Total Omzet Presisi Mengikuti Filter (2026-11-28)
+- **Total Omzet & Tagihan Dinamis Berdasarkan Filter**: Angka omzet dan piutang tagihan pada kartu Ringkasan Keuangan kini secara konsisten dan presisi menghitung total sesuai filter periode yang dipilih (Harian menghitung transaksi hari bersangkutan, Bulanan menghitung bulan berjalan/terpilih, Tahunan menghitung tahun berjalan, dan All Time untuk seluruh waktu).
+- **Label & Badge Periode Real-Time**: Label angka otomatis berganti secara jelas (*Omzet Hari Ini*, *Omzet Kemarin*, *Omzet Bulan Ini*, *Omzet Tahun Ini*) disertai badge indikator periode dan metode bayar aktif di sudut kartu.
+- **Parser Tanggal Multi-Format & Fallback Timestamp**: Menggunakan parser tanggal tangguh dengan dukungan beragam format lokal/internasional dan fallback ID nota untuk memastikan tidak ada nota transaksi yang terlewat dalam filter periode.
+
+---
+
 ## [v1.8.7] — Ringkasan Keuangan & Statistik 3 Kolom Sinkron (2026-11-28)
 - **Desain Baru Kartu Ringkasan Keuangan**: Menggabungkan metrik keuangan (**Total Omzet Lunas** & **Total Tagihan**) dengan 3 kolom statistik aktivitas berdesain modern dan pemisah tipis.
 - **3 Kolom Statistik Sejajar**: Menampilkan angka jumlah **Nota Dibuat** (biru), **Sudah Diambil** (hijau), dan **Sudah Lunas** (kuning) secara elegan tanpa ikon yang memenuhi kartu.

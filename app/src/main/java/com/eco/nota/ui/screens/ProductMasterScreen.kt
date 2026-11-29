@@ -60,6 +60,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,8 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.eco.nota.models.NotaViewModel
 import com.eco.nota.models.Product
 import com.eco.nota.ui.components.FloatingWindowOverlay
@@ -139,15 +138,16 @@ fun ProductMasterScreen(
         }
     }
 
-    FloatingWindowOverlay(
-        visible = visible,
-        onDismiss = onDismiss,
-        maxWidth = 580.dp,
-        heightFraction = 0.90f,
-        fillMaxHeight = true,
-        windowTestTag = "product_master_floating_window"
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        FloatingWindowOverlay(
+            visible = visible,
+            onDismiss = onDismiss,
+            maxWidth = 580.dp,
+            heightFraction = 0.90f,
+            fillMaxHeight = true,
+            windowTestTag = "product_master_floating_window"
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Floating Window Top Header
                 Row(
@@ -465,31 +465,30 @@ fun ProductMasterScreen(
         }
     }
 
-    // Add or Edit Product Dialog
-    if (visible && (showAddDialog || productToEdit != null)) {
-        ProductFormDialog(
-            initialProduct = productToEdit,
-            existingCategories = categories.drop(1), // buang "Semua"
-            onDismiss = {
-                showAddDialog = false
-                productToEdit = null
-            },
-            onSave = { updatedProduct ->
-                val isEditing = productToEdit != null
-                viewModel.saveProduct(updatedProduct) { success, message ->
-                    Toast.makeText(
-                        context,
-                        if (success) (if (isEditing) "Produk berhasil diperbarui" else "Produk berhasil ditambahkan") else message,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    if (success) {
-                        showAddDialog = false
-                        productToEdit = null
-                    }
+    // Add or Edit Product Floating Window
+    ProductFormDialog(
+        visible = visible && (showAddDialog || productToEdit != null),
+        initialProduct = productToEdit,
+        existingCategories = categories.drop(1), // buang "Semua"
+        onDismiss = {
+            showAddDialog = false
+            productToEdit = null
+        },
+        onSave = { updatedProduct ->
+            val isEditing = productToEdit != null
+            viewModel.saveProduct(updatedProduct) { success, message ->
+                Toast.makeText(
+                    context,
+                    if (success) (if (isEditing) "Produk berhasil diperbarui" else "Produk berhasil ditambahkan") else message,
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (success) {
+                    showAddDialog = false
+                    productToEdit = null
                 }
             }
-        )
-    }
+        }
+    )
 
     // Delete Confirmation Dialog
     if (visible && productToDelete != null) {
@@ -527,6 +526,7 @@ fun ProductMasterScreen(
             shape = RoundedCornerShape(16.dp),
             tonalElevation = 8.dp
         )
+    }
     }
 }
 
@@ -653,6 +653,54 @@ private fun ProductItemCard(
 
 @Composable
 fun ProductFormDialog(
+    visible: Boolean = true,
+    initialProduct: Product? = null,
+    existingCategories: List<String> = emptyList(),
+    onDismiss: () -> Unit,
+    onSave: (Product) -> Unit
+) {
+    var cachedProduct by remember { mutableStateOf(initialProduct) }
+    if (visible) {
+        cachedProduct = initialProduct
+    }
+
+    val sessionState = remember {
+        object {
+            var count = 0
+            var wasVisible = false
+        }
+    }
+    if (visible && !sessionState.wasVisible) {
+        sessionState.count++
+    }
+    sessionState.wasVisible = visible
+
+    BackHandler(enabled = visible) {
+        onDismiss()
+    }
+
+    FloatingWindowOverlay(
+        visible = visible,
+        onDismiss = onDismiss,
+        maxWidth = 540.dp,
+        heightFraction = 0.88f,
+        fillMaxHeight = false,
+        dismissOnClickOutside = false,
+        windowTestTag = "product_form_floating_window"
+    ) {
+        key(sessionState.count, cachedProduct?.id) {
+            ProductFormBody(
+                initialProduct = cachedProduct,
+                existingCategories = existingCategories,
+                onDismiss = onDismiss,
+                onSave = onSave
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProductFormBody(
     initialProduct: Product? = null,
     existingCategories: List<String> = emptyList(),
     onDismiss: () -> Unit,
@@ -678,53 +726,59 @@ fun ProductFormDialog(
 
     val quickUnits = listOf("Pcs", "Pack", "Slop", "Bungkus", "Kg", "Box", "Botol", "Lusin", "Gram", "Unit", "Meter", "Porsi")
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Pinned Header
+        Row(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .padding(vertical = 20.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = ProCardSurface,
-            border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
-            shadowElevation = 16.dp
+                .fillMaxWidth()
+                .background(ProCardSurface.copy(alpha = 0.78f))
+                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AccentBlue.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (initialProduct != null) Icons.Default.Edit else Icons.Default.Add,
                             contentDescription = null,
-                            tint = AccentBlue,
-                            modifier = Modifier.size(20.dp)
+                            tint = Color(0xFF7DE3FF),
+                            modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = if (initialProduct != null) "Edit Produk" else "Tambah Produk Baru",
-                            style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                    }
-
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(18.dp))
                     }
                 }
+                Text(
+                    text = if (initialProduct != null) "Edit Produk" else "Tambah Produk Baru",
+                    style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+            }
 
-                HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(20.dp))
+            }
+        }
 
-                // 1. Nama Barang
+        HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+
+        // Scrollable Middle Form
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Nama Barang
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("NAMA PRODUK / BARANG *", style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold), color = TextMuted)
                     OutlinedTextField(
@@ -901,44 +955,56 @@ fun ProductFormDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+        }
 
-                // Actions: Batal & Simpan
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // Pinned Dynamic Bottom Action Bar (Always stays above keyboard)
+        HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = ProCardSurface.copy(alpha = 0.96f)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
-                        modifier = Modifier.weight(1f).height(44.dp)
-                    ) {
-                        Text("Batal", color = TextGray, style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
-                    }
+                    Text("Batal", color = TextGray, style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
+                }
 
-                    Button(
-                        onClick = {
-                            if (name.isBlank()) return@Button
-                            val priceLong = priceText.toLongOrNull() ?: 0L
-                            val finalProduct = Product(
-                                id = initialProduct?.id ?: "",
-                                name = name.trim(),
-                                price = priceLong,
-                                unit = unit.trim().ifBlank { "Pcs" },
-                                category = category.trim(),
-                                code = code.trim(),
-                                createdAt = initialProduct?.createdAt ?: System.currentTimeMillis()
-                            )
-                            onSave(finalProduct)
-                        },
-                        enabled = name.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(44.dp)
-                    ) {
-                        Text("Simpan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
-                    }
+                Button(
+                    onClick = {
+                        if (name.isBlank()) return@Button
+                        val priceLong = priceText.toLongOrNull() ?: 0L
+                        val finalProduct = Product(
+                            id = initialProduct?.id ?: "",
+                            name = name.trim(),
+                            price = priceLong,
+                            unit = unit.trim().ifBlank { "Pcs" },
+                            category = category.trim(),
+                            code = code.trim(),
+                            createdAt = initialProduct?.createdAt ?: System.currentTimeMillis()
+                        )
+                        onSave(finalProduct)
+                    },
+                    enabled = name.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("save_product_button")
+                ) {
+                    Text("Simpan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
                 }
             }
         }

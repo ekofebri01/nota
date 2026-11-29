@@ -3,7 +3,6 @@ package com.eco.nota.utils
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.eco.nota.models.Customer
@@ -113,23 +112,17 @@ object BackupUtils {
             val zipBytes = tempZip.readBytes()
             tempZip.delete()
 
-            // 1. Primary Target Directory: /storage/emulated/0/backups/NotaKasir/nota_backup.zip
+            // 1. Internal App Storage (aman tanpa izin & dipakai untuk Bagikan ZIP)
+            var savedInternalPath: String? = null
             try {
-                val directDir = File("/storage/emulated/0/backups/NotaKasir")
-                if (!directDir.exists()) directDir.mkdirs()
-                val directFile = File(directDir, filename)
-                directFile.writeBytes(zipBytes)
+                val internalDir = File(context.filesDir, "backups/NotaKasir")
+                if (!internalDir.exists()) internalDir.mkdirs()
+                val internalFile = File(internalDir, filename)
+                internalFile.writeBytes(zipBytes)
+                savedInternalPath = internalFile.absolutePath
             } catch (e: Exception) { }
 
-            // 2. Canonical Environment Path
-            try {
-                val envDir = File(Environment.getExternalStorageDirectory(), "backups/NotaKasir")
-                if (!envDir.exists()) envDir.mkdirs()
-                val envFile = File(envDir, filename)
-                envFile.writeBytes(zipBytes)
-            } catch (e: Exception) { }
-
-            // 3. External App Storage
+            // 2. External App-Private Storage (Android/data/<pkg>/files/backups/NotaKasir - aman tanpa izin)
             try {
                 val backupDir = File(context.getExternalFilesDir(null), "backups/NotaKasir")
                 if (!backupDir.exists()) backupDir.mkdirs()
@@ -137,21 +130,7 @@ object BackupUtils {
                 file.writeBytes(zipBytes)
             } catch (e: Exception) { }
 
-            // 4. Internal App Storage
-            try {
-                val internalDir = File(context.filesDir, "backups/NotaKasir")
-                if (!internalDir.exists()) internalDir.mkdirs()
-                File(internalDir, filename).writeBytes(zipBytes)
-            } catch (e: Exception) { }
-
-            // 5. Public Documents
-            try {
-                val publicDocs = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "NotaKasir")
-                if (!publicDocs.exists()) publicDocs.mkdirs()
-                File(publicDocs, filename).writeBytes(zipBytes)
-            } catch (e: Exception) { }
-
-            // 6. Folder pilihan pengguna (SAF) - tanpa izin "Akses semua file"
+            // 3. Folder pilihan pengguna (SAF) - tanpa izin storage
             val savedToSaf = SafBackup.write(context, filename, "application/zip", zipBytes)
 
             if (showToast) {
@@ -166,7 +145,11 @@ object BackupUtils {
                     Toast.LENGTH_LONG
                 ).show()
             }
-            "/storage/emulated/0/backups/NotaKasir/nota_backup.zip"
+            if (savedToSaf) {
+                SafBackup.getFolderLabel(context) ?: filename
+            } else {
+                savedInternalPath ?: filename
+            }
         } catch (e: Exception) {
             if (showToast) {
                 Toast.makeText(context, "❌ Gagal ekspor ZIP: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
@@ -191,23 +174,17 @@ object BackupUtils {
             val container = BackupContainer(businessProfile, invoiceConfig, notas, logoBase64, qrisBase64)
             val jsonStr = jsonFormat.encodeToString(container)
 
-            // 1. Target Utama: /storage/emulated/0/backups/NotaKasir/nota_backup.json
+            // 1. Internal App Storage
+            var savedInternalPath: String? = null
             try {
-                val directDir = File("/storage/emulated/0/backups/NotaKasir")
-                if (!directDir.exists()) directDir.mkdirs()
-                val directFile = File(directDir, filename)
-                directFile.writeText(jsonStr)
+                val internalDir = File(context.filesDir, "backups/NotaKasir")
+                if (!internalDir.exists()) internalDir.mkdirs()
+                val internalFile = File(internalDir, filename)
+                internalFile.writeText(jsonStr)
+                savedInternalPath = internalFile.absolutePath
             } catch (e: Exception) { }
 
-            // 2. Canonical Environment Path
-            try {
-                val envDir = File(Environment.getExternalStorageDirectory(), "backups/NotaKasir")
-                if (!envDir.exists()) envDir.mkdirs()
-                val envFile = File(envDir, filename)
-                envFile.writeText(jsonStr)
-            } catch (e: Exception) { }
-
-            // 3. External App Storage
+            // 2. External App-Private Storage
             try {
                 val backupDir = File(context.getExternalFilesDir(null), "backups/NotaKasir")
                 if (!backupDir.exists()) backupDir.mkdirs()
@@ -215,18 +192,15 @@ object BackupUtils {
                 file.writeText(jsonStr)
             } catch (e: Exception) { }
 
-            // 4. Public Documents Folder
-            try {
-                val publicDocs = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "NotaKasir")
-                if (!publicDocs.exists()) publicDocs.mkdirs()
-                File(publicDocs, filename).writeText(jsonStr)
-            } catch (e: Exception) { }
-
-            // 5. Folder pilihan pengguna (SAF)
-            SafBackup.write(context, filename, "application/json", jsonStr.toByteArray(Charsets.UTF_8))
+            // 3. Folder pilihan pengguna (SAF)
+            val savedToSaf = SafBackup.write(context, filename, "application/json", jsonStr.toByteArray(Charsets.UTF_8))
 
             Toast.makeText(context, "✅ Backup JSON berhasil disimpan", Toast.LENGTH_LONG).show()
-            "/storage/emulated/0/backups/NotaKasir/nota_backup.json"
+            if (savedToSaf) {
+                SafBackup.getFolderLabel(context) ?: filename
+            } else {
+                savedInternalPath ?: filename
+            }
         } catch (e: Exception) {
             Toast.makeText(context, "❌ Gagal ekspor berkas: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
             null

@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -62,6 +63,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,8 +77,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.eco.nota.models.Customer
 import com.eco.nota.models.NotaViewModel
 import com.eco.nota.ui.components.FloatingWindowOverlay
@@ -122,15 +122,16 @@ fun CustomerMasterScreen(
         }
     }
 
-    FloatingWindowOverlay(
-        visible = visible,
-        onDismiss = onDismiss,
-        maxWidth = 580.dp,
-        heightFraction = 0.90f,
-        fillMaxHeight = true,
-        windowTestTag = "customer_master_floating_window"
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        FloatingWindowOverlay(
+            visible = visible,
+            onDismiss = onDismiss,
+            maxWidth = 580.dp,
+            heightFraction = 0.90f,
+            fillMaxHeight = true,
+            windowTestTag = "customer_master_floating_window"
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Floating Window Top Header
                 Row(
@@ -400,29 +401,28 @@ fun CustomerMasterScreen(
         }
     }
 
-    if (visible && (showAddDialog || customerToEdit != null)) {
-        CustomerFormDialog(
-            initialCustomer = customerToEdit,
-            onDismiss = {
-                showAddDialog = false
-                customerToEdit = null
-            },
-            onSave = { savedCustomer ->
-                val isEditing = customerToEdit != null
-                viewModel.saveCustomer(savedCustomer) { success, message ->
-                    Toast.makeText(
-                        context,
-                        if (success) (if (isEditing) "Pelanggan berhasil diperbarui" else "Pelanggan berhasil ditambahkan") else message,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    if (success) {
-                        showAddDialog = false
-                        customerToEdit = null
-                    }
+    CustomerFormDialog(
+        visible = visible && (showAddDialog || customerToEdit != null),
+        initialCustomer = customerToEdit,
+        onDismiss = {
+            showAddDialog = false
+            customerToEdit = null
+        },
+        onSave = { savedCustomer ->
+            val isEditing = customerToEdit != null
+            viewModel.saveCustomer(savedCustomer) { success, message ->
+                Toast.makeText(
+                    context,
+                    if (success) (if (isEditing) "Pelanggan berhasil diperbarui" else "Pelanggan berhasil ditambahkan") else message,
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (success) {
+                    showAddDialog = false
+                    customerToEdit = null
                 }
             }
-        )
-    }
+        }
+    )
 
     if (visible && customerToDelete != null) {
         AlertDialog(
@@ -459,6 +459,7 @@ fun CustomerMasterScreen(
             shape = RoundedCornerShape(16.dp),
             tonalElevation = 8.dp
         )
+    }
     }
 }
 
@@ -571,6 +572,52 @@ private fun CustomerItemCard(
 
 @Composable
 fun CustomerFormDialog(
+    visible: Boolean = true,
+    initialCustomer: Customer? = null,
+    onDismiss: () -> Unit,
+    onSave: (Customer) -> Unit
+) {
+    var cachedCustomer by remember { mutableStateOf(initialCustomer) }
+    if (visible) {
+        cachedCustomer = initialCustomer
+    }
+
+    val sessionState = remember {
+        object {
+            var count = 0
+            var wasVisible = false
+        }
+    }
+    if (visible && !sessionState.wasVisible) {
+        sessionState.count++
+    }
+    sessionState.wasVisible = visible
+
+    BackHandler(enabled = visible) {
+        onDismiss()
+    }
+
+    FloatingWindowOverlay(
+        visible = visible,
+        onDismiss = onDismiss,
+        maxWidth = 540.dp,
+        heightFraction = 0.88f,
+        fillMaxHeight = false,
+        dismissOnClickOutside = false,
+        windowTestTag = "customer_form_floating_window"
+    ) {
+        key(sessionState.count, cachedCustomer?.id) {
+            CustomerFormBody(
+                initialCustomer = cachedCustomer,
+                onDismiss = onDismiss,
+                onSave = onSave
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomerFormBody(
     initialCustomer: Customer? = null,
     onDismiss: () -> Unit,
     onSave: (Customer) -> Unit
@@ -612,50 +659,58 @@ fun CustomerFormDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Pinned Header
+        Row(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .padding(vertical = 20.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = ProCardSurface,
-            border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
-            shadowElevation = 16.dp
+                .fillMaxWidth()
+                .background(ProCardSurface.copy(alpha = 0.78f))
+                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AccentBlue.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (initialCustomer != null) Icons.Default.Edit else Icons.Default.Add,
                             contentDescription = null,
-                            tint = AccentBlue,
-                            modifier = Modifier.size(20.dp)
+                            tint = Color(0xFF7DE3FF),
+                            modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = if (initialCustomer != null) "Edit Pelanggan" else "Tambah Pelanggan Baru",
-                            style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                    }
-
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(18.dp))
                     }
                 }
+                Text(
+                    text = if (initialCustomer != null) "Edit Pelanggan" else "Tambah Pelanggan Baru",
+                    style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+            }
 
-                HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(20.dp))
+            }
+        }
+
+        HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+
+        // Scrollable Middle Form
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
 
                 // Tombol Ambil dari Kontak Telepon
                 Surface(
@@ -747,41 +802,54 @@ fun CustomerFormDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+        }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // Pinned Dynamic Bottom Action Bar (Always stays above keyboard)
+        HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = ProCardSurface.copy(alpha = 0.96f)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
-                        modifier = Modifier.weight(1f).height(44.dp)
-                    ) {
-                        Text("Batal", color = TextGray, style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
-                    }
+                    Text("Batal", color = TextGray, style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
+                }
 
-                    Button(
-                        onClick = {
-                            if (name.isBlank()) return@Button
-                            val finalCustomer = Customer(
-                                id = initialCustomer?.id ?: "",
-                                name = name.trim(),
-                                phoneNumber = phoneNumber.trim(),
-                                address = address.trim(),
-                                label = initialCustomer?.label ?: "",
-                                createdAt = initialCustomer?.createdAt ?: System.currentTimeMillis()
-                            )
-                            onSave(finalCustomer)
-                        },
-                        enabled = name.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(44.dp)
-                    ) {
-                        Text("Simpan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
-                    }
+                Button(
+                    onClick = {
+                        if (name.isBlank()) return@Button
+                        val finalCustomer = Customer(
+                            id = initialCustomer?.id ?: "",
+                            name = name.trim(),
+                            phoneNumber = phoneNumber.trim(),
+                            address = address.trim(),
+                            label = initialCustomer?.label ?: "",
+                            createdAt = initialCustomer?.createdAt ?: System.currentTimeMillis()
+                        )
+                        onSave(finalCustomer)
+                    },
+                    enabled = name.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("save_customer_button")
+                ) {
+                    Text("Simpan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold))
                 }
             }
         }

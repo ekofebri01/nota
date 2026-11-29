@@ -304,9 +304,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.8.7"
+        pInfo.versionName ?: "1.8.9"
     } catch (e: Exception) {
-        "1.8.7"
+        "1.8.9"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -1088,8 +1088,6 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             )
             val prettyJson = Json { prettyPrint = true; ignoreUnknownKeys = true }.encodeToString(container)
 
-            var writtenToPrimary = false
-
             // 1. Ekspor format ZIP (Lengkap dengan file gambar Logo & QRIS)
             try {
                 com.eco.nota.utils.BackupUtils.exportToZip(
@@ -1103,51 +1101,20 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } catch (e: Exception) { }
 
-            // 2. Ekspor format JSON standar
-            // Target Utama: /storage/emulated/0/backups/NotaKasir/nota_backup.json (Overwrite selalu)
-            try {
-                val primaryDir = File("/storage/emulated/0/backups/NotaKasir")
-                if (!primaryDir.exists()) primaryDir.mkdirs()
-                val primaryFile = File(primaryDir, "nota_backup.json")
-                primaryFile.writeText(prettyJson)
-                writtenToPrimary = true
-            } catch (e: Exception) {
-                // Lanjut ke fallback canonical path
-            }
-
-            // Canonical Environment Path (External Storage Root)
-            try {
-                val envDir = File(android.os.Environment.getExternalStorageDirectory(), "backups/NotaKasir")
-                if (!envDir.exists()) envDir.mkdirs()
-                val envFile = File(envDir, "nota_backup.json")
-                envFile.writeText(prettyJson)
-                writtenToPrimary = true
-            } catch (e: Exception) {
-                // Ignore
-            }
-
-            // Cadangan App External Files (Selalu aman tanpa izin tambahan)
-            try {
-                val externalDir = File(app.getExternalFilesDir(null), "backups/NotaKasir")
-                if (!externalDir.exists()) externalDir.mkdirs()
-                File(externalDir, "nota_backup.json").writeText(prettyJson)
-            } catch (e: Exception) { }
-
-            // Cadangan App Internal Files
+            // 2. Ekspor format JSON standar ke penyimpanan internal & app-private (aman tanpa izin storage)
             try {
                 val internalDir = File(app.filesDir, "backups/NotaKasir")
                 if (!internalDir.exists()) internalDir.mkdirs()
                 File(internalDir, "nota_backup.json").writeText(prettyJson)
             } catch (e: Exception) { }
 
-            // Cadangan Public Documents Folder
             try {
-                val publicDocs = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "NotaKasir")
-                if (!publicDocs.exists()) publicDocs.mkdirs()
-                File(publicDocs, "nota_backup.json").writeText(prettyJson)
+                val externalDir = File(app.getExternalFilesDir(null), "backups/NotaKasir")
+                if (!externalDir.exists()) externalDir.mkdirs()
+                File(externalDir, "nota_backup.json").writeText(prettyJson)
             } catch (e: Exception) { }
 
-            // Folder pilihan pengguna (SAF) - tanpa izin "Akses semua file"
+            // 3. Folder pilihan pengguna (SAF) - tanpa izin storage eksternal
             val writtenToSaf = com.eco.nota.utils.SafBackup.write(
                 app, "nota_backup.json", "application/json", prettyJson.toByteArray(Charsets.UTF_8)
             )
@@ -1156,10 +1123,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.Main) {
                     val msg = if (writtenToSaf) {
                         "✅ Auto-Backup (ZIP + Gambar & JSON) disimpan di folder:\n${com.eco.nota.utils.SafBackup.getFolderLabel(app) ?: ""}"
-                    } else if (writtenToPrimary) {
-                        "✅ Auto-Backup (ZIP + Gambar & JSON) disimpan di:\n/storage/emulated/0/backups/NotaKasir/"
                     } else {
-                        "✅ Auto-Backup Berhasil (${fullNotasList.size} nota & gambar tersimpan)"
+                        "✅ Auto-Backup tersimpan di penyimpanan aplikasi (${fullNotasList.size} nota). Pilih folder backup agar tersimpan ke folder pilihan Anda."
                     }
                     Toast.makeText(app, msg, Toast.LENGTH_SHORT).show()
                 }
@@ -1197,16 +1162,13 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
                 } catch (e: Exception) {
-                    // Lanjut ke lokasi lama bila gagal
+                    // Lanjut ke penyimpanan internal aplikasi bila SAF belum diatur
                 }
 
-                // 1. Coba pulihkan dari file .ZIP terlebih dahulu (karena memuat gambar lengkap)
+                // 1. Coba pulihkan dari file .ZIP di penyimpanan aplikasi terlebih dahulu
                 val candidateZipFiles = listOf(
-                    File("/storage/emulated/0/backups/NotaKasir/nota_backup.zip"),
-                    File(android.os.Environment.getExternalStorageDirectory(), "backups/NotaKasir/nota_backup.zip"),
-                    File(app.getExternalFilesDir(null), "backups/NotaKasir/nota_backup.zip"),
                     File(app.filesDir, "backups/NotaKasir/nota_backup.zip"),
-                    File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "NotaKasir/nota_backup.zip")
+                    File(app.getExternalFilesDir(null), "backups/NotaKasir/nota_backup.zip")
                 )
 
                 for (zipFile in candidateZipFiles) {
@@ -1229,18 +1191,12 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                // 2. Fallback: Coba pulihkan dari file .JSON jika ZIP tidak ditemukan
+                // 2. Fallback: Coba pulihkan dari file .JSON di penyimpanan aplikasi
                 val candidateFiles = listOf(
-                    File("/storage/emulated/0/backups/NotaKasir/nota_backup.json"),
-                    File(android.os.Environment.getExternalStorageDirectory(), "backups/NotaKasir/nota_backup.json"),
-                    File(app.getExternalFilesDir(null), "backups/NotaKasir/nota_backup.json"),
                     File(app.filesDir, "backups/NotaKasir/nota_backup.json"),
-                    File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "NotaKasir/nota_backup.json"),
-                    // Fallback nama lama jika pernah dibuat
+                    File(app.getExternalFilesDir(null), "backups/NotaKasir/nota_backup.json"),
                     File(app.filesDir, "backups/nota_auto_backup.json"),
-                    File(app.getExternalFilesDir(null), "backups/nota_auto_backup.json"),
-                    File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "NotaKasir/Nota_AutoBackup_Terbaru.json"),
-                    File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "NotaKasir/Nota_AutoBackup_Terbaru.json")
+                    File(app.getExternalFilesDir(null), "backups/nota_auto_backup.json")
                 )
 
                 var backupJson: String? = null
@@ -1250,13 +1206,13 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                             backupJson = file.readText()
                             if (!backupJson.isNullOrBlank()) break
                         } catch (e: Exception) {
-                            // Coba file berikutnya jika terkendala izin akses
+                            // Coba file berikutnya jika terjadi kendala
                         }
                     }
                 }
 
                 if (backupJson.isNullOrBlank()) {
-                    onError("Belum ada file backup di /storage/emulated/0/backups/NotaKasir/ (nota_backup.zip atau nota_backup.json)")
+                    onError("Belum ada cadangan di folder backup SAF atau penyimpanan aplikasi. Pilih folder backup atau impor file (.ZIP / .JSON) secara manual.")
                     return@launch
                 }
 

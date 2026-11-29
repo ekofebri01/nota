@@ -31,51 +31,49 @@ object ImageUtils {
                 }
                 val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
                 if (uri != null) {
-                    resolver.openOutputStream(uri)?.use { output ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-                        savedSuccessfully = true
+                    try {
+                        resolver.openOutputStream(uri)?.use { output ->
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                            savedSuccessfully = true
+                        }
+                        if (savedSuccessfully) {
+                            contentValues.clear()
+                            contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                            resolver.update(uri, contentValues, null, null)
+                            imageUri = uri
+                        } else {
+                            resolver.delete(uri, null, null)
+                        }
+                    } catch (e: Exception) {
+                        resolver.delete(uri, null, null)
                     }
-                    contentValues.clear()
-                    contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                    resolver.update(uri, contentValues, null, null)
-                    imageUri = uri
                 }
             }
 
             if (!savedSuccessfully) {
-                // Fallback for Android 9 or below, or if MediaStore fails
-                val picturesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "NotaPro")
-                if (!picturesDir.exists()) picturesDir.mkdirs()
-                val imageFile = File(picturesDir, filename)
+                // Penyimpanan khusus aplikasi (aman di semua versi Android tanpa izin storage)
+                val appPicDir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "NotaPro")
+                if (!appPicDir.exists()) appPicDir.mkdirs()
+                val imageFile = File(appPicDir, filename)
                 FileOutputStream(imageFile).use { output ->
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
                     savedSuccessfully = true
                 }
-                val mediaScanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
-                imageUri = Uri.fromFile(imageFile)
-                mediaScanIntent.data = imageUri
-                context.sendBroadcast(mediaScanIntent)
+                imageUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
             }
 
             if (savedSuccessfully) {
-                Toast.makeText(context, "Nota HD berhasil disimpan ke Galeri Foto!", Toast.LENGTH_SHORT).show()
+                val successMsg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    "Nota HD berhasil disimpan ke Galeri Foto!"
+                } else {
+                    "Nota HD tersimpan di folder Pictures/NotaPro aplikasi!"
+                }
+                Toast.makeText(context, successMsg, Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(context, "Gagal menyimpan gambar nota.", Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
-            // Internal storage fallback
-            try {
-                val appPicDir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "NotaPro")
-                if (!appPicDir.exists()) appPicDir.mkdirs()
-                val fallbackFile = File(appPicDir, filename)
-                FileOutputStream(fallbackFile).use { output ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-                }
-                imageUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", fallbackFile)
-                Toast.makeText(context, "Disimpan di: ${fallbackFile.name}", Toast.LENGTH_SHORT).show()
-            } catch (ex: Exception) {
-                Toast.makeText(context, "Gagal menyimpan: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-            }
+            Toast.makeText(context, "Gagal menyimpan: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
         return imageUri
     }

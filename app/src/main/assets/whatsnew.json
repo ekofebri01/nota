@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.8.9",
+    "icon": "edit",
+    "title": "Tombol Simpan Dinamis Anti-Ketutup Keyboard (v1.8.9)",
+    "description": "Formulir Tambah/Edit Produk dan Pelanggan kini hadir dalam jendela melayang dengan tombol Batal & Simpan yang menempel dinamis tepat di atas keyboard agar selalu mudah ditekan saat mengetik."
+  },
+  {
+    "version": "1.8.8",
+    "icon": "payments",
+    "title": "Total Omzet Dinamis Mengikuti Filter (v1.8.8)",
+    "description": "Perhitungan Total Omzet Lunas dan Total Tagihan kini secara presisi menyesuaikan filter aktif (Harian, Bulanan, Tahunan, All Time) lengkap dengan label periode dinamis dan parsing tanggal multi-format yang andal."
+  },
+  {
     "version": "1.8.7",
     "icon": "bar_chart",
     "title": "Kartu Ringkasan Keuangan & Statistik 3 Kolom (v1.8.7)",

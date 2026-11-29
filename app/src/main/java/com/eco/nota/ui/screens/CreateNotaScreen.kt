@@ -893,7 +893,7 @@ private fun CreateNotaFloatingBody(
                     colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
-                        .height(44.dp)
+                        .height(48.dp)
                         .testTag("save_nota_button")
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
