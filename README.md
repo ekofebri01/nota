@@ -5,7 +5,7 @@ Aplikasi kasir & manajemen nota transaksi Android berbasis **Kotlin** dan **Jetp
 ![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024--34)-10B981?style=flat-square)
 ![Language](https://img.shields.io/badge/Kotlin-1.9.24-6366F1?style=flat-square)
 ![UI](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-3B82F6?style=flat-square)
-![Version](https://img.shields.io/badge/Version-v1.8.9-F59E0B?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.9.0-F59E0B?style=flat-square)
 
 ---
 
@@ -40,7 +40,7 @@ Aplikasi kasir & manajemen nota transaksi Android berbasis **Kotlin** dan **Jetp
 
 ### 5. Penyimpanan Lokal & Auto-Backup Real-Time
 - **100% Offline (Room Database)**: Semua data tersimpan cepat di perangkat tanpa ketergantungan koneksi internet.
-- **Auto-Backup Overwrite ZIP + JSON**: Setiap perubahan nota atau profil bisnis otomatis mencadangkan file `nota_backup.zip` (termasuk foto logo & QRIS) dan `nota_backup.json` ke `/storage/emulated/0/backups/NotaKasir/`.
+- **Auto-Backup Overwrite ZIP + JSON (SAF)**: Setiap perubahan nota atau profil bisnis otomatis mencadangkan file `nota_backup.zip` (termasuk foto logo & QRIS) dan `nota_backup.json` ke folder pilihan pengguna (Storage Access Framework) dan penyimpanan internal aplikasi tanpa memerlukan izin akses storage luas.
 - **Pulihkan 1-Klik**: Impor dan pulihkan seluruh database beserta gambar toko kapan saja.
 
 ### 6. Pembaruan 100% In-App (GitHub Releases)
@@ -140,4 +140,4 @@ Secara default workflow memakai `debug.keystore.base64` sebagai fallback agar bu
 
 ## Catatan Pembaruan (Changelog)
 
-Lihat riwayat lengkap perubahan dari rilis awal hingga versi terbaru (**v1.8.9**) di file [`changelog.md`](./changelog.md).
+Lihat riwayat lengkap perubahan dari rilis awal hingga versi terbaru (**v1.9.0**) di file [`changelog.md`](./changelog.md).

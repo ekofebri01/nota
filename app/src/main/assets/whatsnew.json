@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.0",
+    "icon": "payments",
+    "title": "Grafik Penjualan Bulanan, Storage Aman & Perbaikan UI (v1.9.0)",
+    "description": "Menambahkan grafik penjualan bulanan (Batang & Garis) yang bisa dibuka-tutup di halaman utama, menghapus izin storage eksternal lama demi keamanan scoped storage (SAF & MediaStore), merapikan Profil Bisnis ganda di Pengaturan, dan memperjelas kotak input Jumlah (Qty)."
+  },
+  {
     "version": "1.8.9",
     "icon": "edit",
     "title": "Tombol Simpan Dinamis Anti-Ketutup Keyboard (v1.8.9)",

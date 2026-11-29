@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import android.app.DatePickerDialog
 import androidx.compose.material.icons.Icons
@@ -63,11 +64,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eco.nota.models.CustomerSuggestion
@@ -969,13 +975,14 @@ fun ItemsSection(
                             }
 
                             // 2. Row Qty and Price
+                            var isQtyFocused by remember { mutableStateOf(false) }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.Top
                             ) {
                                 // Qty with Stepper Buttons
-                                Column(modifier = Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(modifier = Modifier.weight(0.47f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("Jumlah (Qty)", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -984,52 +991,105 @@ fun ItemsSection(
                                     ) {
                                         Surface(
                                             modifier = Modifier
-                                                .size(36.dp)
+                                                .width(34.dp)
+                                                .height(48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
                                                 .clickable {
                                                     val current = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
                                                     if (current > 1.0) {
                                                         val next = if (current % 1.0 == 0.0) (current - 1).toLong().toString() else (current - 1).toString()
                                                         onItemChanged(index, item.copy(quantity = next))
                                                     }
-                                                },
-                                            shape = RoundedCornerShape(8.dp),
+                                                }
+                                                .testTag("qty_minus_button_$index"),
+                                            shape = RoundedCornerShape(10.dp),
                                             color = ProCardSurface,
                                             border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Remove, contentDescription = "Kurang", tint = Color.White, modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Default.Remove, contentDescription = "Kurang", tint = Color.White, modifier = Modifier.size(15.dp))
                                             }
                                         }
 
-                                        NotaTextField(
-                                            value = item.quantity,
-                                            onValueChange = { onItemChanged(index, item.copy(quantity = it)) },
-                                            placeholder = "1",
-                                            modifier = Modifier.weight(1f),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(52.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = ProCardSurfaceLight,
+                                            border = BorderStroke(
+                                                width = if (isQtyFocused) 1.5.dp else 1.dp,
+                                                color = if (isQtyFocused) AccentBlue else ProBorder
+                                            )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                BasicTextField(
+                                                    value = item.quantity,
+                                                    onValueChange = { onItemChanged(index, item.copy(quantity = it)) },
+                                                    singleLine = true,
+                                                    textStyle = NotaTheme.typography.body.copy(
+                                                        color = Color.White,
+                                                        fontSize = 15.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        textAlign = TextAlign.Center
+                                                    ),
+                                                    cursorBrush = SolidColor(AccentBlue),
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .onFocusChanged { isQtyFocused = it.isFocused }
+                                                        .testTag("qty_input_$index"),
+                                                    decorationBox = { innerTextField ->
+                                                        Box(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            if (item.quantity.isEmpty()) {
+                                                                Text(
+                                                                    text = "1",
+                                                                    style = NotaTheme.typography.body.copy(
+                                                                        color = TextMuted,
+                                                                        fontSize = 15.sp,
+                                                                        textAlign = TextAlign.Center
+                                                                    )
+                                                                )
+                                                            }
+                                                            innerTextField()
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        }
 
                                         Surface(
                                             modifier = Modifier
-                                                .size(36.dp)
+                                                .width(34.dp)
+                                                .height(48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
                                                 .clickable {
                                                     val current = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
                                                     val next = if (current % 1.0 == 0.0) (current + 1).toLong().toString() else (current + 1).toString()
                                                     onItemChanged(index, item.copy(quantity = next))
-                                                },
-                                            shape = RoundedCornerShape(8.dp),
+                                                }
+                                                .testTag("qty_plus_button_$index"),
+                                            shape = RoundedCornerShape(10.dp),
                                             color = ProCardSurface,
                                             border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Add, contentDescription = "Tambah", tint = Color.White, modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Default.Add, contentDescription = "Tambah", tint = Color.White, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                     }
                                 }
 
                                 // Price
-                                Column(modifier = Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(modifier = Modifier.weight(0.53f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("Harga Satuan (Rp)", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray)
                                     NotaTextField(
                                         value = item.price,

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.CheckCircle
@@ -69,7 +71,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,7 +124,15 @@ fun HomeScreen(
     var selectedPaymentFilter by remember { mutableStateOf("Semua") }
     var searchQuery by remember { mutableStateOf("") }
     var expandedChecklistNotaIds by remember { mutableStateOf(setOf<String>()) }
+    var isSalesChartExpanded by remember { mutableStateOf(false) }
+    var chartMonthCount by remember { mutableIntStateOf(6) }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+
+    val monthlySalesPoints = remember(notas, chartMonthCount) {
+        buildMonthlySalesPoints(notas = notas, monthCount = chartMonthCount)
+    }
 
     LaunchedEffect(defaultDateFilter) {
         selectedDateFilter = defaultDateFilter
@@ -399,17 +411,58 @@ fun HomeScreen(
                                 style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                                 color = TextMuted
                             )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = AccentEmerald.copy(alpha = 0.18f),
-                                border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.35f))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    activeFilterBadge,
-                                    style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
-                                    color = AccentEmerald,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            val next = !isSalesChartExpanded
+                                            isSalesChartExpanded = next
+                                            if (next) {
+                                                coroutineScope.launch { listState.animateScrollToItem(0) }
+                                            }
+                                        }
+                                        .testTag("summary_chart_quick_toggle"),
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isSalesChartExpanded) AccentBlue.copy(alpha = 0.25f) else ProCardSurfaceLight,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSalesChartExpanded) AccentBlue.copy(alpha = 0.65f) else ProBorder
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.BarChart,
+                                            contentDescription = "Grafik Bulanan",
+                                            tint = if (isSalesChartExpanded) Color(0xFF93C5FD) else TextGray,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = "Grafik",
+                                            style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                            color = if (isSalesChartExpanded) Color(0xFF93C5FD) else TextGray
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = AccentEmerald.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        activeFilterBadge,
+                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                        color = AccentEmerald,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -788,8 +841,9 @@ fun HomeScreen(
                 HorizontalDivider(color = ProBorder.copy(alpha = 0.5f))
             }
 
-            // Scrollable Riwayat Nota List
+            // Scrollable Grafik Penjualan Bulanan & Riwayat Nota List
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -797,6 +851,16 @@ fun HomeScreen(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item(key = "monthly_sales_chart") {
+                    com.eco.nota.ui.components.MonthlySalesChartCard(
+                        monthlyPoints = monthlySalesPoints,
+                        isExpanded = isSalesChartExpanded,
+                        onToggleExpanded = { isSalesChartExpanded = !isSalesChartExpanded },
+                        monthCount = chartMonthCount,
+                        onMonthCountChange = { chartMonthCount = it }
+                    )
+                }
+
                 if (filteredNotas.isEmpty()) {
                     item {
                         Box(
@@ -1477,7 +1541,47 @@ fun Nota.calculateSubtotal(): Long {
     return (totalVal - shippingCost + discount).coerceAtLeast(0L)
 }
 
-private fun parseNotaToCalendar(dateStr: String, notaId: String = ""): java.util.Calendar? {
+private fun buildMonthlySalesPoints(
+    notas: List<Nota>,
+    monthCount: Int
+): List<com.eco.nota.ui.components.MonthlySalesPoint> {
+    val safeCount = monthCount.coerceIn(1, 12)
+    val idLocale = java.util.Locale("id", "ID")
+    val shortFormatter = java.text.SimpleDateFormat("MMM", idLocale)
+    val fullFormatter = java.text.SimpleDateFormat("MMM yyyy", idLocale)
+
+    val parsedByMonth = notas.mapNotNull { nota ->
+        val cal = parseNotaToCalendar(nota.date, nota.id) ?: return@mapNotNull null
+        val key = cal.get(java.util.Calendar.YEAR) to cal.get(java.util.Calendar.MONTH)
+        key to nota
+    }.groupBy(
+        keySelector = { it.first },
+        valueTransform = { it.second }
+    )
+
+    val anchor = java.util.Calendar.getInstance()
+    return (safeCount - 1 downTo 0).map { offsetBack ->
+        val cal = (anchor.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            add(java.util.Calendar.MONTH, -offsetBack)
+        }
+        val key = cal.get(java.util.Calendar.YEAR) to cal.get(java.util.Calendar.MONTH)
+        val monthNotas = parsedByMonth[key].orEmpty()
+        val totalAmount = monthNotas.sumOf { it.calculateSubtotal() }
+        val lunasAmount = monthNotas
+            .filter { it.status.equals("Lunas", ignoreCase = true) }
+            .sumOf { it.calculateSubtotal() }
+        com.eco.nota.ui.components.MonthlySalesPoint(
+            shortLabel = shortFormatter.format(cal.time).replace(".", ""),
+            fullLabel = fullFormatter.format(cal.time).replace(".", ""),
+            totalAmount = totalAmount,
+            lunasAmount = lunasAmount,
+            notaCount = monthNotas.size
+        )
+    }
+}
+
+internal fun parseNotaToCalendar(dateStr: String, notaId: String = ""): java.util.Calendar? {
     val clean = dateStr.trim()
     val formats = listOf(
         "dd MMM yyyy",

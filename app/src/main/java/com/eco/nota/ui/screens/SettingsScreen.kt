@@ -303,11 +303,12 @@ fun SettingsScreen(
                                 .verticalScroll(rememberScrollState())
                                 .padding(top = 10.dp)
                         ) {
-                // Store Profile Hero Card
+                // Store Profile Hero Card (satu-satunya entri Profil Bisnis di Pengaturan)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("settings_business_profile_card")
                         .clickable { showBusinessProfile = true },
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = ProCardSurface),
@@ -325,7 +326,7 @@ fun SettingsScreen(
                             ) {
                                 AsyncImage(
                                     model = businessProfile.logoUri,
-                                    contentDescription = null,
+                                    contentDescription = "Logo Bisnis",
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop
                                 )
@@ -340,7 +341,7 @@ fun SettingsScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.Storefront,
-                                        contentDescription = null,
+                                        contentDescription = "Profil Bisnis",
                                         tint = Color(0xFF7DE3FF),
                                         modifier = Modifier.size(26.dp)
                                     )
@@ -349,6 +350,16 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "PROFIL BISNIS",
+                                style = NotaTheme.typography.label.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                color = Color(0xFF7DE3FF)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 businessProfile.name.ifEmpty { "Atur Profil Bisnis / Toko" },
                                 style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
@@ -365,7 +376,7 @@ fun SettingsScreen(
                         }
                         Icon(
                             Icons.Default.ChevronRight,
-                            contentDescription = null,
+                            contentDescription = "Buka Profil Bisnis",
                             tint = TextMuted,
                             modifier = Modifier.size(20.dp)
                         )
@@ -374,9 +385,9 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Section: Toko
+                // Section: Database Katalog & Pelanggan
                 Text(
-                    "BISNIS & TOKO",
+                    "DATABASE & KATALOG",
                     style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
                     color = TextMuted,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
@@ -386,13 +397,6 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SettingsItem(
-                        icon = Icons.Default.Storefront,
-                        title = "Profil Bisnis",
-                        subtitle = "Logo, Nama, Alamat, Kontak, Rekening Bank & QRIS",
-                        onClick = { showBusinessProfile = true }
-                    )
-
                     SettingsItem(
                         icon = Icons.Default.Inventory2,
                         title = "Database & Master Produk",

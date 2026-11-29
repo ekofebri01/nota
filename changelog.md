@@ -4,6 +4,14 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.0] — Grafik Penjualan Bulanan, Storage Aman & Perbaikan UI (2026-11-29)
+- **Grafik Ringkasan Penjualan Bulanan (Vico)**: Menambahkan kartu grafik penjualan bulanan di halaman utama yang dapat dibuka dan ditutup (*expand/collapse*) kapan saja, lengkap dengan pilihan **Grafik Batang** maupun **Grafik Garis**, rentang **6 Bln** / **12 Bln**, serta ringkasan total, rata-rata per bulan, dan bulan tertinggi.
+- **Perizinan Storage Aman & Scoped Storage**: Menghapus deklarasi `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` serta seluruh akses path mentah `/storage/emulated/0` dan direktori publik; cadangan kini murni memakai **Storage Access Framework (SAF)** & penyimpanan aplikasi, pemilihan foto memakai **Photo Picker**, dan simpan gambar nota memakai **MediaStore** (Android 10+) serta penyimpanan khusus aplikasi.
+- **Perbaikan Tampilan Kotak Jumlah (Qty)**: Mengganti field input `Jumlah (Qty)` pada formulir Buat/Edit Nota menjadi input ringkas rata tengah dengan ruang lebih lega sehingga angka beberapa digit tampil penuh tanpa terpotong.
+- **Perapian Menu Profil Bisnis**: Menghapus entri **Profil Bisnis** yang ganda di halaman Pengaturan agar tersaji ringkas melalui satu kartu profil utama di bagian atas.
+
+---
+
 ## [v1.8.9] — Tombol Simpan Dinamis Anti-Ketutup Keyboard (2026-11-29)
 - **Tombol Simpan Dinamis & Pinned di Atas Keyboard**: Memperbaiki formulir **Tambah / Edit Produk** (`ProductFormDialog`) dan **Tambah / Edit Pelanggan** (`CustomerFormDialog`) menjadi *floating window* responsif dengan header tetap, area isi form yang dapat digulir bebas, serta bar tombol **Batal & Simpan** yang selalu menempel tepat di atas keyboard saat keyboard terbuka.
 - **Penyesuaian Inset Keyboard Otomatis**: Memperbarui `FloatingWindowOverlay` menggunakan `WindowInsets.systemBars.union(WindowInsets.ime)` dengan margin dinamis saat keyboard aktif agar jendela form, **Buat Nota**, maupun **Profil Bisnis** tidak pernah tertutup keyboard.
