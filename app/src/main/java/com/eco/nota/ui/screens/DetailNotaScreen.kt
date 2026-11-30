@@ -112,7 +112,53 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
 
     var isThermalMode by remember { mutableStateOf(true) }
     var showStatusDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     val isLunas = nota.status.equals("Lunas", ignoreCase = true)
+
+    if (showDeleteConfirmDialog) {
+        val customerLabel = nota.customerName.ifBlank { "Pelanggan Umum" }
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            title = {
+                Text(
+                    "Hapus Nota #${nota.referenceCode}?",
+                    style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+            },
+            text = {
+                Text(
+                    "Nota milik $customerLabel (${nota.total}) akan dihapus permanen dan tidak dapat dikembalikan.",
+                    style = NotaTheme.typography.body.copy(fontSize = 14.sp),
+                    color = TextGray
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmDialog = false
+                        viewModel.deleteNota(nota.id)
+                        Toast.makeText(context, "Nota #${nota.referenceCode} berhasil dihapus", Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                    },
+                    modifier = Modifier.testTag("detail_delete_confirm_button")
+                ) {
+                    Text("Hapus", color = AccentRose, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirmDialog = false },
+                    modifier = Modifier.testTag("detail_delete_cancel_button")
+                ) {
+                    Text("Batal", color = Color(0xFF7DE3FF), fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = ProCardSurface,
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 8.dp
+        )
+    }
 
     if (showStatusDialog) {
         AlertDialog(
@@ -226,11 +272,10 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                         IconButton(onClick = onEditClick) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit Nota", tint = Color.White)
                         }
-                        IconButton(onClick = {
-                            viewModel.deleteNota(nota.id)
-                            Toast.makeText(context, "Nota #${nota.referenceCode} berhasil dihapus", Toast.LENGTH_SHORT).show()
-                            onDismiss()
-                        }) {
+                        IconButton(
+                            onClick = { showDeleteConfirmDialog = true },
+                            modifier = Modifier.testTag("detail_delete_nota_button")
+                        ) {
                             Icon(Icons.Default.Delete, contentDescription = "Hapus Nota", tint = AccentRose)
                         }
                     },

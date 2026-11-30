@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.1",
+    "icon": "new_releases",
+    "title": "Notifikasi Pintas Kasir & Konfirmasi Hapus (v1.9.1)",
+    "description": "Menghadirkan fitur Notifikasi Pintas di bar notifikasi untuk langsung membuat nota baru (+ Buat Nota) atau mengambil nota tersimpan (kirim struk HD & salin teks WhatsApp) tanpa meninggalkan WhatsApp Business, lengkap dengan dialog konfirmasi aman sebelum menghapus nota atau item barang."
+  },
+  {
     "version": "1.9.0",
     "icon": "payments",
     "title": "Grafik Penjualan Bulanan, Storage Aman & Perbaikan UI (v1.9.0)",

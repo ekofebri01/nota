@@ -4,6 +4,12 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.1] — Notifikasi Pintas Kasir & Konfirmasi Hapus (2026-11-30)
+- **Notifikasi Pintas (`NotificationActionService`)**: Menambahkan pintasan cepat di bar notifikasi untuk langsung membuka **+ Buat Nota** atau **Ambil Nota** (cari nota tersimpan, kirim gambar struk HD langsung ke WhatsApp Business, atau salin teks nota ke clipboard) dengan toggle cepat di bar atas serta menu **Pengaturan > Notifikasi Pintas** dan tombol **Matikan** langsung dari notifikasi.
+- **Konfirmasi Aman Sebelum Hapus**: Menambahkan dialog konfirmasi sebelum menghapus nota di **Detail Nota** maupun menghapus item barang di formulir **Buat / Edit Nota** untuk mencegah penghapusan tidak sengaja.
+
+---
+
 ## [v1.9.0] — Grafik Penjualan Bulanan, Storage Aman & Perbaikan UI (2026-11-29)
 - **Grafik Ringkasan Penjualan Bulanan (Vico)**: Menambahkan kartu grafik penjualan bulanan di halaman utama yang dapat dibuka dan ditutup (*expand/collapse*) kapan saja, lengkap dengan pilihan **Grafik Batang** maupun **Grafik Garis**, rentang **6 Bln** / **12 Bln**, serta ringkasan total, rata-rata per bulan, dan bulan tertinggi.
 - **Perizinan Storage Aman & Scoped Storage**: Menghapus deklarasi `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` serta seluruh akses path mentah `/storage/emulated/0` dan direktori publik; cadangan kini murni memakai **Storage Access Framework (SAF)** & penyimpanan aplikasi, pemilihan foto memakai **Photo Picker**, dan simpan gambar nota memakai **MediaStore** (Android 10+) serta penyimpanan khusus aplikasi.

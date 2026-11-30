@@ -1,8 +1,10 @@
 package com.eco.nota.ui.screens
 
 import com.eco.nota.ui.theme.ambientGlow
+import android.Manifest
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -62,6 +64,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Phone
@@ -86,6 +90,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -545,6 +551,98 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val quickNotifEnabled by viewModel.quickNotificationEnabled.collectAsState()
+                    val quickNotifPermissionLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        if (granted) {
+                            viewModel.setQuickNotificationEnabled(true)
+                            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.setQuickNotificationEnabled(false)
+                            Toast.makeText(context, "Izin notifikasi diperlukan untuk Notifikasi Pintas", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    val toggleQuickNotif: (Boolean) -> Unit = { enable ->
+                        if (!enable) {
+                            viewModel.setQuickNotificationEnabled(false)
+                            Toast.makeText(context, "Notifikasi Pintas dimatikan", Toast.LENGTH_SHORT).show()
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !com.eco.nota.service.NotificationActionService.hasNotificationPermission(context)
+                        ) {
+                            quickNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.setQuickNotificationEnabled(true)
+                            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { toggleQuickNotif(!quickNotifEnabled) }
+                            .testTag("settings_quick_notification_card"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = ProCardSurfaceLight,
+                        border = BorderStroke(
+                            1.dp,
+                            if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.55f) else ProBorder
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.18f) else NotaTheme.colors.brandPrimary.copy(alpha = 0.15f),
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (quickNotifEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                                        contentDescription = "Notifikasi Pintas",
+                                        tint = if (quickNotifEnabled) AccentEmerald else NotaTheme.colors.brandPrimary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Notifikasi Pintas",
+                                    style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (quickNotifEnabled) {
+                                        "Aktif • Pintasan + Buat Nota & Ambil Nota di bar notifikasi"
+                                    } else {
+                                        "Tampilkan pintasan cepat nota di bar notifikasi (cocok saat chat WhatsApp)"
+                                    },
+                                    style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                                    color = if (quickNotifEnabled) AccentEmerald else TextGray
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = quickNotifEnabled,
+                                onCheckedChange = toggleQuickNotif,
+                                modifier = Modifier.testTag("settings_quick_notification_switch"),
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = AccentEmerald,
+                                    uncheckedThumbColor = TextGray,
+                                    uncheckedTrackColor = ProBackground,
+                                    uncheckedBorderColor = ProBorder
+                                )
+                            )
+                        }
+                    }
+
                     SettingsItem(
                         icon = Icons.Default.Bluetooth,
                         title = "Printer Thermal Bluetooth",

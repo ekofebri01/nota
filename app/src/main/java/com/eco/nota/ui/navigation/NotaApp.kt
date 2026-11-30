@@ -2,8 +2,17 @@ package com.eco.nota.ui.navigation
 
 import com.eco.nota.ui.theme.bottomGlowLine
 import com.eco.nota.ui.theme.ambientGlow
+import android.Manifest
 import android.app.Activity
+import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +36,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarViewMonth
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
@@ -46,6 +57,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eco.nota.models.Nota
 import com.eco.nota.models.NotaViewModel
+import com.eco.nota.service.NotificationActionService
+import com.eco.nota.ui.components.QuickNotaPickerSheet
 import com.eco.nota.ui.screens.CreateNotaScreen
 import com.eco.nota.ui.screens.CustomerMasterScreen
 import com.eco.nota.ui.screens.DetailNotaScreen
@@ -69,6 +84,7 @@ import com.eco.nota.ui.screens.NotaListScreen
 import com.eco.nota.ui.screens.ProductMasterScreen
 import com.eco.nota.ui.screens.SettingsScreen
 import com.eco.nota.ui.screens.SplashScreen
+import com.eco.nota.ui.theme.AccentEmerald
 import com.eco.nota.ui.theme.AccentRose
 import com.eco.nota.ui.theme.NotaTheme
 import com.eco.nota.ui.theme.PrimaryGradient
@@ -77,11 +93,17 @@ import com.eco.nota.ui.theme.TextGray
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotaApp(viewModel: NotaViewModel) {
+fun NotaApp(
+    viewModel: NotaViewModel,
+    pendingQuickAction: String? = null,
+    onQuickActionConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
-    var showSplash by remember { mutableStateOf(true) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var showSplash by remember { mutableStateOf(pendingQuickAction == null) }
     var selectedNota by remember { mutableStateOf<Nota?>(null) }
     var showCreateNota by remember { mutableStateOf(false) }
+    var showQuickNotaPicker by remember { mutableStateOf(false) }
     var showProductMaster by remember { mutableStateOf(false) }
     var showCustomerMaster by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -90,9 +112,77 @@ fun NotaApp(viewModel: NotaViewModel) {
     var showExitDialog by remember { mutableStateOf(false) }
 
     val notas by viewModel.notas.collectAsState()
+    val businessProfile by viewModel.businessProfile.collectAsState()
+    val quickNotificationEnabled by viewModel.quickNotificationEnabled.collectAsState()
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setQuickNotificationEnabled(true)
+            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.setQuickNotificationEnabled(false)
+            Toast.makeText(context, "Izin notifikasi diperlukan untuk fitur Notifikasi Pintas", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val toggleQuickNotification: () -> Unit = {
+        if (quickNotificationEnabled) {
+            viewModel.setQuickNotificationEnabled(false)
+            Toast.makeText(context, "Notifikasi Pintas dimatikan", Toast.LENGTH_SHORT).show()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationActionService.hasNotificationPermission(context)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.setQuickNotificationEnabled(true)
+            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.syncQuickNotificationState()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(pendingQuickAction) {
+        when (pendingQuickAction) {
+            NotificationActionService.QUICK_ACTION_CREATE_NOTA -> {
+                showSplash = false
+                selectedNota = null
+                showSettings = false
+                showProductMaster = false
+                showCustomerMaster = false
+                showQuickNotaPicker = false
+                cachedNotaToEdit = null
+                notaToEdit = null
+                showCreateNota = true
+                onQuickActionConsumed()
+            }
+            NotificationActionService.QUICK_ACTION_PICK_NOTA -> {
+                showSplash = false
+                selectedNota = null
+                showSettings = false
+                showProductMaster = false
+                showCustomerMaster = false
+                showCreateNota = false
+                notaToEdit = null
+                showQuickNotaPicker = true
+                onQuickActionConsumed()
+            }
+        }
+    }
 
     // Back handler for confirmation before exiting app on home screen
-    BackHandler(enabled = !showSettings && selectedNota == null && !showCreateNota && notaToEdit == null && !showProductMaster && !showCustomerMaster) {
+    BackHandler(enabled = !showSettings && selectedNota == null && !showCreateNota && !showQuickNotaPicker && notaToEdit == null && !showProductMaster && !showCustomerMaster) {
         showExitDialog = true
     }
 
@@ -171,6 +261,8 @@ fun NotaApp(viewModel: NotaViewModel) {
                 topBar = {
                     MainAppBar(
                         title = "Nota Kasir",
+                        quickNotificationEnabled = quickNotificationEnabled,
+                        onQuickNotificationToggle = toggleQuickNotification,
                         onProductsClicked = { showProductMaster = true },
                         onCustomersClicked = { showCustomerMaster = true },
                         onSettingsClicked = { showSettings = true }
@@ -226,6 +318,23 @@ fun NotaApp(viewModel: NotaViewModel) {
                 notaToEdit = null
             }
         )
+
+        QuickNotaPickerSheet(
+            visible = showQuickNotaPicker,
+            notas = notas,
+            businessProfile = businessProfile,
+            onDismiss = { showQuickNotaPicker = false },
+            onSelectNota = { nota ->
+                showQuickNotaPicker = false
+                selectedNota = nota
+            },
+            onCreateNewNota = {
+                showQuickNotaPicker = false
+                cachedNotaToEdit = null
+                notaToEdit = null
+                showCreateNota = true
+            }
+        )
     }
 
     if (updateInfo != null && updateInfo!!.hasUpdate && !updateDialogDismissed) {
@@ -244,6 +353,8 @@ fun NotaApp(viewModel: NotaViewModel) {
 @Composable
 fun MainAppBar(
     title: String,
+    quickNotificationEnabled: Boolean = false,
+    onQuickNotificationToggle: () -> Unit = {},
     onProductsClicked: () -> Unit = {},
     onCustomersClicked: () -> Unit = {},
     onSettingsClicked: () -> Unit
@@ -257,11 +368,12 @@ fun MainAppBar(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(48.dp)
-                .padding(start = 16.dp, end = 6.dp),
+                .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -284,7 +396,8 @@ fun MainAppBar(
                 Text(
                     title,
                     style = NotaTheme.typography.heading.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                    color = NotaTheme.colors.textPrimary
+                    color = NotaTheme.colors.textPrimary,
+                    maxLines = 1
                 )
                 Surface(
                     shape = RoundedCornerShape(5.dp),
@@ -301,8 +414,30 @@ fun MainAppBar(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
+                IconButton(
+                    onClick = onQuickNotificationToggle,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .testTag("topbar_quick_notification_toggle")
+                ) {
+                    Icon(
+                        imageVector = if (quickNotificationEnabled) {
+                            Icons.Default.NotificationsActive
+                        } else {
+                            Icons.Default.NotificationsNone
+                        },
+                        contentDescription = if (quickNotificationEnabled) {
+                            "Matikan Notifikasi Pintas"
+                        } else {
+                            "Aktifkan Notifikasi Pintas"
+                        },
+                        tint = if (quickNotificationEnabled) AccentEmerald else TextGray,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+
                 IconButton(
                     onClick = onCustomersClicked,
                     modifier = Modifier.size(44.dp)

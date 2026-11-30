@@ -16,6 +16,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.eco.nota.service.NotificationActionService
 import com.eco.nota.utils.AppUpdateInfo
 import com.eco.nota.utils.BackupContainer
 import com.eco.nota.utils.UpdateDownloadState
@@ -304,9 +305,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.0"
+        pInfo.versionName ?: "1.9.1"
     } catch (e: Exception) {
-        "1.9.0"
+        "1.9.1"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -341,10 +342,19 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     private val _updateDownloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
     val updateDownloadState: StateFlow<UpdateDownloadState> = _updateDownloadState
 
+    private val _quickNotificationEnabled = MutableStateFlow(
+        NotificationActionService.isEnabledInPrefs(application) &&
+            NotificationActionService.hasNotificationPermission(application)
+    )
+    val quickNotificationEnabled: StateFlow<Boolean> = _quickNotificationEnabled
+
     private var downloadJob: Job? = null
 
     init {
         UpdateManager.cleanupOldApks(application)
+        if (_quickNotificationEnabled.value) {
+            NotificationActionService.startShow(application)
+        }
         // Otomatis cek pembaruan saat app pertama kali dibuka (independen dari proses backup)
         if (_autoCheckUpdate.value && _githubRepo.value.isNotBlank()) {
             checkForUpdates(manual = false)
@@ -385,6 +395,31 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         val valid = if (filter in listOf("Harian", "Bulanan", "Tahunan", "All Time")) filter else "All Time"
         _defaultDateFilter.value = valid
         prefs.edit().putString("default_date_filter", valid).apply()
+    }
+
+    fun setQuickNotificationEnabled(enabled: Boolean) {
+        val app = getApplication<Application>()
+        if (enabled && !NotificationActionService.hasNotificationPermission(app)) {
+            _quickNotificationEnabled.value = false
+            NotificationActionService.setEnabledInPrefs(app, false)
+            return
+        }
+        _quickNotificationEnabled.value = enabled
+        if (enabled) {
+            NotificationActionService.startShow(app)
+        } else {
+            NotificationActionService.startHide(app)
+        }
+    }
+
+    fun syncQuickNotificationState() {
+        val app = getApplication<Application>()
+        val active = NotificationActionService.isEnabledInPrefs(app) &&
+            NotificationActionService.hasNotificationPermission(app)
+        _quickNotificationEnabled.value = active
+        if (active) {
+            NotificationActionService.startShow(app)
+        }
     }
 
     fun dismissUpdateDialog() {

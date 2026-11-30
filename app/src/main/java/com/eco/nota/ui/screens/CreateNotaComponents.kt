@@ -56,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -585,7 +586,56 @@ fun ItemsSection(
     // Which item is actively opened in full detail mode (default: first item if empty, or newly added item)
     var editingIndex by remember { mutableStateOf<Int?>(if (items.size == 1 && items[0].name.isBlank()) 0 else null) }
     var unitToDelete by remember { mutableStateOf<String?>(null) }
+    var itemIndexToDelete by remember { mutableStateOf<Int?>(null) }
     val focusRequester = remember { FocusRequester() }
+
+    itemIndexToDelete?.takeIf { it in items.indices }?.let { targetIdx ->
+        val targetItem = items[targetIdx]
+        val itemLabel = targetItem.name.ifBlank { "Item #${targetIdx + 1}" }
+        AlertDialog(
+            onDismissRequest = { itemIndexToDelete = null },
+            title = {
+                Text(
+                    "Hapus Item?",
+                    style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+            },
+            text = {
+                Text(
+                    "Apakah Anda yakin ingin menghapus '$itemLabel' dari daftar barang?",
+                    style = NotaTheme.typography.body.copy(fontSize = 14.sp),
+                    color = TextGray
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        when {
+                            editingIndex == targetIdx -> editingIndex = null
+                            editingIndex != null && editingIndex!! > targetIdx -> editingIndex = editingIndex!! - 1
+                        }
+                        onDeleteItem(targetIdx)
+                        itemIndexToDelete = null
+                    },
+                    modifier = Modifier.testTag("item_delete_confirm_button")
+                ) {
+                    Text("Hapus", color = AccentRose, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { itemIndexToDelete = null },
+                    modifier = Modifier.testTag("item_delete_cancel_button")
+                ) {
+                    Text("Batal", color = Color(0xFF7DE3FF), fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = ProCardSurface,
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 8.dp
+        )
+    }
 
     // When editingIndex changes to a valid item, request focus with slight delay
     LaunchedEffect(editingIndex) {
@@ -747,8 +797,10 @@ fun ItemsSection(
 
                                 if (items.size > 1) {
                                     IconButton(
-                                        onClick = { onDeleteItem(index) },
-                                        modifier = Modifier.size(30.dp)
+                                        onClick = { itemIndexToDelete = index },
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .testTag("item_delete_button_$index")
                                     ) {
                                         Icon(Icons.Default.Delete, contentDescription = "Hapus Item", tint = AccentRose, modifier = Modifier.size(16.dp))
                                     }
@@ -835,10 +887,9 @@ fun ItemsSection(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (items.size > 1) {
                                         Surface(
-                                            modifier = Modifier.clickable {
-                                                onDeleteItem(index)
-                                                editingIndex = null
-                                            },
+                                            modifier = Modifier
+                                                .clickable { itemIndexToDelete = index }
+                                                .testTag("item_expanded_delete_button_$index"),
                                             shape = CircleShape,
                                             color = AccentRose.copy(alpha = 0.15f)
                                         ) {

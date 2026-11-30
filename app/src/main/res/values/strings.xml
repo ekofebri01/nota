@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">Nota Kasir Pro</string>
+    <string name="quick_notif_channel_name">Notifikasi Pintas Kasir</string>
+    <string name="quick_notif_channel_desc">Pintasan cepat untuk membuat nota baru atau mengambil nota tersimpan dari bar notifikasi</string>
+    <string name="quick_notif_title">Nota Kasir Pro • Notifikasi Pintas</string>
+    <string name="quick_notif_text">Buat nota baru atau ambil nota tersimpan langsung dari bar notifikasi</string>
+    <string name="quick_notif_big_text">Tarik bar notifikasi kapan saja (termasuk saat chat di WhatsApp Business) untuk langsung membuat nota baru atau mengambil nota tersimpan.</string>
+    <string name="quick_notif_action_create">+ Buat Nota</string>
+    <string name="quick_notif_action_pick">Ambil Nota</string>
+    <string name="quick_notif_action_disable">Matikan</string>
 </resources>
