@@ -1,5 +1,6 @@
 package com.eco.nota.ui.theme
 
+import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -37,3 +38,34 @@ data class NotaTypography(
         color = TextGray
     )
 )
+
+fun createNotaTypography(fontFamily: FontFamily): NotaTypography {
+    val base = NotaTypography()
+    return NotaTypography(
+        title = base.title.copy(fontFamily = fontFamily),
+        heading = base.heading.copy(fontFamily = fontFamily),
+        body = base.body.copy(fontFamily = fontFamily),
+        label = base.label.copy(fontFamily = fontFamily)
+    )
+}
+
+fun createMaterialTypography(fontFamily: FontFamily): Typography {
+    val default = Typography()
+    return Typography(
+        displayLarge = default.displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = default.displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = default.displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = default.headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = default.headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = default.headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = default.titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = default.titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = default.titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = default.bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = default.bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = default.bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = default.labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = default.labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = default.labelSmall.copy(fontFamily = fontFamily)
+    )
+}

@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.2",
+    "icon": "star",
+    "title": "Gaya Font Kustom, Unduh Font Web & Catatan di Riwayat Nota (v1.9.2)",
+    "description": "Menampilkan catatan tambahan langsung di kartu Riwayat Nota & daftar Ambil Nota, serta menghadirkan fitur Ubah Font di Pengaturan lengkap dengan 8 pilihan font bawaan, pratinjau langsung, katalog Google Fonts 1-ketuk, dan pengunduhan font .ttf/.otf dari URL web."
+  },
+  {
     "version": "1.9.1",
     "icon": "new_releases",
     "title": "Notifikasi Pintas Kasir & Konfirmasi Hapus (v1.9.1)",

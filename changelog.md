@@ -4,6 +4,12 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.2] — Gaya Font Kustom, Unduh Font Web & Catatan di Riwayat Nota (2026-12-03)
+- **Gaya Font Aplikasi & Unduh Font dari Web**: Menambahkan menu **Pengaturan > Gaya Font Aplikasi** dengan pratinjau langsung, 8 pilihan font bawaan (**Default Sistem**, **Plus Jakarta Sans**, **Poppins**, **Inter**, **Montserrat**, **Roboto Mono**, **JetBrains Mono**, dan **Playfair Display**), katalog Google Fonts siap unduh 1-ketuk, serta kolom pengunduhan langsung via nama Google Font atau URL file `.ttf`/`.otf` yang tersimpan offline di perangkat.
+- **Catatan Tambahan di Riwayat Nota**: Catatan tambahan transaksi kini tampil langsung di kartu **Riwayat Nota** pada halaman utama (dan pada daftar **Ambil Nota**) apabila nota memiliki catatan.
+
+---
+
 ## [v1.9.1] — Notifikasi Pintas Kasir & Konfirmasi Hapus (2026-11-30)
 - **Notifikasi Pintas (`NotificationActionService`)**: Menambahkan pintasan cepat di bar notifikasi untuk langsung membuka **+ Buat Nota** atau **Ambil Nota** (cari nota tersimpan, kirim gambar struk HD langsung ke WhatsApp Business, atau salin teks nota ke clipboard) dengan toggle cepat di bar atas serta menu **Pengaturan > Notifikasi Pintas** dan tombol **Matikan** langsung dari notifikasi.
 - **Konfirmasi Aman Sebelum Hapus**: Menambahkan dialog konfirmasi sebelum menghapus nota di **Detail Nota** maupun menghapus item barang di formulir **Buat / Edit Nota** untuk mencegah penghapusan tidak sengaja.

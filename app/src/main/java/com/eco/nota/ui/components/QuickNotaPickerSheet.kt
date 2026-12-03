@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -98,6 +99,7 @@ fun QuickNotaPickerSheet(
                     nota.referenceCode.lowercase().contains(q) ||
                     nota.date.lowercase().contains(q) ||
                     nota.total.lowercase().contains(q) ||
+                    nota.notes.lowercase().contains(q) ||
                     nota.items.any { it.name.lowercase().contains(q) }
             }
         }
@@ -320,6 +322,39 @@ fun QuickNotaPickerSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+
+                                if (nota.notes.isNotBlank()) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("quick_picker_notes_${nota.id}"),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = AccentAmber.copy(alpha = 0.08f),
+                                        border = BorderStroke(1.dp, AccentAmber.copy(alpha = 0.25f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.Top,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.Notes,
+                                                contentDescription = "Catatan tambahan",
+                                                tint = AccentAmber,
+                                                modifier = Modifier
+                                                    .padding(top = 1.dp)
+                                                    .size(13.dp)
+                                            )
+                                            Text(
+                                                text = nota.notes.trim(),
+                                                style = NotaTheme.typography.label.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                                                color = Color(0xFFFDE68A),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

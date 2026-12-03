@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -122,11 +123,13 @@ import coil.compose.AsyncImage
 import com.eco.nota.models.BusinessProfile
 import com.eco.nota.models.NotaViewModel
 import com.eco.nota.models.WhatsNewEntry
+import com.eco.nota.ui.components.FontSelectorSheet
 import com.eco.nota.ui.components.NotaTextField
 import com.eco.nota.ui.components.SettingsItem
 import com.eco.nota.ui.components.TextButton
 import com.eco.nota.ui.theme.*
 import com.eco.nota.utils.BackupUtils
+import com.eco.nota.utils.FontManager
 import com.eco.nota.utils.SafBackup
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -145,6 +148,7 @@ fun SettingsScreen(
     var showCustomerMaster by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showBackupScreen by remember { mutableStateOf(false) }
+    var showFontPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(visible) {
         if (!visible) {
@@ -153,10 +157,11 @@ fun SettingsScreen(
             showCustomerMaster = false
             showAboutDialog = false
             showBackupScreen = false
+            showFontPicker = false
         }
     }
 
-    BackHandler(enabled = visible && !showBusinessProfile && !showProductMaster && !showCustomerMaster && !showAboutDialog && !showBackupScreen) {
+    BackHandler(enabled = visible && !showBusinessProfile && !showProductMaster && !showCustomerMaster && !showAboutDialog && !showBackupScreen && !showFontPicker) {
         onDismiss()
     }
 
@@ -515,6 +520,23 @@ fun SettingsScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val selectedFontId by viewModel.selectedFontId.collectAsState()
+                val downloadedFonts by viewModel.downloadedFonts.collectAsState()
+                val activeFontName = remember(selectedFontId, downloadedFonts) {
+                    FontManager.getFontDisplayName(selectedFontId, downloadedFonts)
+                }
+
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    SettingsItem(
+                        icon = Icons.Default.TextFields,
+                        title = "Gaya Font Aplikasi",
+                        subtitle = "Aktif: $activeFontName • Pilih preset atau unduh font dari web",
+                        onClick = { showFontPicker = true }
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Section: Data & Cadangan
@@ -707,6 +729,12 @@ fun SettingsScreen(
             visible = showCustomerMaster,
             viewModel = viewModel,
             onDismiss = { showCustomerMaster = false }
+        )
+
+        FontSelectorSheet(
+            visible = showFontPicker,
+            viewModel = viewModel,
+            onDismiss = { showFontPicker = false }
         )
     }
 }

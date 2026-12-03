@@ -4,8 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 
 data class NotaColors(
     val backgroundMain: Color = ProBackground,
@@ -31,10 +33,12 @@ object NotaTheme {
 
 @Composable
 fun NotaTheme(
+    fontFamily: FontFamily = FontFamily.SansSerif,
     content: @Composable () -> Unit
 ) {
-    val colors = NotaColors()
-    val typography = NotaTypography()
+    val colors = remember { NotaColors() }
+    val typography = remember(fontFamily) { createNotaTypography(fontFamily) }
+    val materialTypography = remember(fontFamily) { createMaterialTypography(fontFamily) }
 
     CompositionLocalProvider(
         LocalNotaColors provides colors,
@@ -61,6 +65,7 @@ fun NotaTheme(
                 surfaceContainerHigh = ProCardSurfaceLight,
                 surfaceContainerHighest = ProCardSurfaceLight
             ),
+            typography = materialTypography,
             content = content
         )
     }

@@ -19,6 +19,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.eco.nota.service.NotificationActionService
 import com.eco.nota.utils.AppUpdateInfo
 import com.eco.nota.utils.BackupContainer
+import com.eco.nota.utils.DownloadedWebFont
+import com.eco.nota.utils.FontDownloadState
+import com.eco.nota.utils.FontManager
 import com.eco.nota.utils.UpdateDownloadState
 import com.eco.nota.utils.UpdateManager
 import kotlinx.coroutines.Dispatchers
@@ -305,9 +308,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.1"
+        pInfo.versionName ?: "1.9.2"
     } catch (e: Exception) {
-        "1.9.1"
+        "1.9.2"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -347,6 +350,15 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             NotificationActionService.hasNotificationPermission(application)
     )
     val quickNotificationEnabled: StateFlow<Boolean> = _quickNotificationEnabled
+
+    private val _downloadedFonts = MutableStateFlow(loadDownloadedFonts(application))
+    val downloadedFonts: StateFlow<List<DownloadedWebFont>> = _downloadedFonts
+
+    private val _selectedFontId = MutableStateFlow(loadSelectedFontId(application, _downloadedFonts.value))
+    val selectedFontId: StateFlow<String> = _selectedFontId
+
+    private val _fontDownloadState = MutableStateFlow<FontDownloadState>(FontDownloadState.Idle)
+    val fontDownloadState: StateFlow<FontDownloadState> = _fontDownloadState
 
     private var downloadJob: Job? = null
 
@@ -420,6 +432,78 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         if (active) {
             NotificationActionService.startShow(app)
         }
+    }
+
+    fun selectFont(fontId: String) {
+        _selectedFontId.value = fontId
+        prefs.edit().putString("selected_app_font_id", fontId).apply()
+    }
+
+    fun clearFontDownloadState() {
+        _fontDownloadState.value = FontDownloadState.Idle
+    }
+
+    fun downloadFontFromWeb(queryOrUrl: String, customName: String = "") {
+        if (_fontDownloadState.value is FontDownloadState.Downloading) return
+        val label = customName.trim().ifBlank { queryOrUrl.trim() }
+        viewModelScope.launch {
+            _fontDownloadState.value = FontDownloadState.Downloading(label)
+            val app = getApplication<Application>()
+            val result = FontManager.downloadFontFromWeb(app, queryOrUrl, customName)
+            result.onSuccess { downloaded ->
+                val updatedList = (_downloadedFonts.value.filterNot { it.id == downloaded.id } + downloaded)
+                    .sortedByDescending { it.downloadedAt }
+                _downloadedFonts.value = updatedList
+                saveDownloadedFonts(updatedList)
+                selectFont(downloaded.id)
+                _fontDownloadState.value = FontDownloadState.Success(downloaded)
+            }.onFailure { err ->
+                _fontDownloadState.value = FontDownloadState.Error(
+                    err.localizedMessage ?: "Gagal mengunduh font dari web."
+                )
+            }
+        }
+    }
+
+    fun deleteDownloadedFont(fontId: String) {
+        val app = getApplication<Application>()
+        val target = _downloadedFonts.value.find { it.id == fontId } ?: return
+        FontManager.deleteFontFile(app, target)
+        val updated = _downloadedFonts.value.filterNot { it.id == fontId }
+        _downloadedFonts.value = updated
+        saveDownloadedFonts(updated)
+        if (_selectedFontId.value == fontId) {
+            selectFont(FontManager.DEFAULT_FONT_ID)
+        }
+    }
+
+    private fun loadDownloadedFonts(app: Application): List<DownloadedWebFont> {
+        val raw = prefs.getString("downloaded_web_fonts_json", null) ?: return emptyList()
+        return try {
+            jsonFormat.decodeFromString<List<DownloadedWebFont>>(raw).filter { font ->
+                val file = File(FontManager.getFontsDir(app), font.fileName)
+                file.exists() && file.length() > 1024L
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveDownloadedFonts(list: List<DownloadedWebFont>) {
+        try {
+            prefs.edit().putString("downloaded_web_fonts_json", jsonFormat.encodeToString(list)).apply()
+        } catch (_: Exception) {
+            // ignore
+        }
+    }
+
+    private fun loadSelectedFontId(app: Application, downloaded: List<DownloadedWebFont>): String {
+        val saved = prefs.getString("selected_app_font_id", FontManager.DEFAULT_FONT_ID)
+            ?: FontManager.DEFAULT_FONT_ID
+        val isBuiltIn = FontManager.builtInFonts.any { it.id == saved }
+        val isDownloaded = downloaded.any { it.id == saved } &&
+            File(FontManager.getFontsDir(app), downloaded.first { it.id == saved }.fileName).exists()
+        return if (isBuiltIn || isDownloaded) saved else FontManager.DEFAULT_FONT_ID
     }
 
     fun dismissUpdateDialog() {

@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
@@ -1229,6 +1230,40 @@ fun NotaItemCard(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            if (nota.notes.isNotBlank()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 13.dp, end = 13.dp, bottom = 8.dp)
+                        .testTag("nota_card_notes_${nota.id}"),
+                    shape = RoundedCornerShape(9.dp),
+                    color = AccentAmber.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, AccentAmber.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Notes,
+                            contentDescription = "Catatan tambahan",
+                            tint = AccentAmber,
+                            modifier = Modifier
+                                .padding(top = 1.dp)
+                                .size(13.dp)
+                        )
+                        Text(
+                            text = nota.notes.trim(),
+                            style = NotaTheme.typography.label.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                            color = Color(0xFFFDE68A),
+                            maxLines = if (showDetailedItems) 4 else 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
