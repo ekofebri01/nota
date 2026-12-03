@@ -88,6 +88,12 @@ import coil.compose.AsyncImage
 import com.eco.nota.models.BusinessProfile
 import com.eco.nota.models.Nota
 import com.eco.nota.models.NotaViewModel
+import com.eco.nota.models.formatQuantityAmount
+import com.eco.nota.models.isFullyDone
+import com.eco.nota.models.isPartiallyDone
+import com.eco.nota.models.parsedTotalQty
+import com.eco.nota.models.resolvedDoneQty
+import com.eco.nota.ui.components.NotaChecklistItemRow
 import com.eco.nota.ui.theme.AccentAmber
 import com.eco.nota.ui.theme.AccentBlue
 import com.eco.nota.ui.theme.AccentEmerald
@@ -572,7 +578,8 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                 // CHECKLIST PESANAN SUDAH DIBUAT
                 if (nota.items.isNotEmpty()) {
                     var showOrderChecklist by remember { mutableStateOf(false) }
-                    val doneCount = nota.items.count { it.isDone }
+                    val doneCount = nota.items.count { it.isFullyDone() }
+                    val partialCount = nota.items.count { it.isPartiallyDone() }
                     val totalCount = nota.items.size
                     val allItemsDone = doneCount == totalCount
 
@@ -582,7 +589,11 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                         colors = CardDefaults.cardColors(containerColor = ProCardSurface),
                         border = BorderStroke(
                             1.dp,
-                            if (allItemsDone) AccentEmerald.copy(alpha = 0.5f) else ProBorder
+                            when {
+                                allItemsDone -> AccentEmerald.copy(alpha = 0.5f)
+                                partialCount > 0 -> Color(0xFF38BDF8).copy(alpha = 0.45f)
+                                else -> ProBorder
+                            }
                         )
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -601,7 +612,11 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                                     Icon(
                                         imageVector = Icons.Default.CheckBox,
                                         contentDescription = null,
-                                        tint = if (allItemsDone) AccentEmerald else AccentBlue,
+                                        tint = when {
+                                            allItemsDone -> AccentEmerald
+                                            partialCount > 0 -> Color(0xFF38BDF8)
+                                            else -> AccentBlue
+                                        },
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Column {
@@ -610,10 +625,24 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                                             style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
                                             color = Color.White
                                         )
+                                        val statusSummary = when {
+                                            allItemsDone -> "Semua pesanan ($doneCount/$totalCount) sudah dibuat"
+                                            totalCount == 1 && partialCount == 1 -> {
+                                                val single = nota.items.first()
+                                                val unitPart = if (single.unit.isNotBlank()) " ${single.unit.trim()}" else ""
+                                                "Baru dibuat ${formatQuantityAmount(single.resolvedDoneQty())}/${formatQuantityAmount(single.parsedTotalQty())}$unitPart"
+                                            }
+                                            partialCount > 0 -> "$doneCount selesai • $partialCount dibuat sebagian"
+                                            else -> "$doneCount dari $totalCount pesanan selesai"
+                                        }
                                         Text(
-                                            text = if (allItemsDone) "Semua pesanan ($doneCount/$totalCount) sudah dibuat" else "$doneCount dari $totalCount pesanan selesai",
+                                            text = statusSummary,
                                             style = NotaTheme.typography.label.copy(fontSize = 11.sp),
-                                            color = if (allItemsDone) AccentEmerald else TextGray
+                                            color = when {
+                                                allItemsDone -> AccentEmerald
+                                                partialCount > 0 -> Color(0xFF38BDF8)
+                                                else -> TextGray
+                                            }
                                         )
                                     }
                                 }
@@ -647,59 +676,13 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                                         )
                                     }
                                     nota.items.forEachIndexed { index, item ->
-                                        val qtyStr = item.quantity.trim()
-                                        val unitStr = item.unit.trim()
-                                        val qtyLabel = when {
-                                            qtyStr.isNotEmpty() && unitStr.isNotEmpty() -> "$qtyStr $unitStr"
-                                            qtyStr.isNotEmpty() -> "${qtyStr}x"
-                                            else -> ""
-                                        }
-                                        Surface(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { viewModel.toggleNotaItemDone(nota.id, index) },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (item.isDone) AccentEmerald.copy(alpha = 0.1f) else ProCardSurfaceLight.copy(alpha = 0.6f),
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (item.isDone) AccentEmerald.copy(alpha = 0.4f) else ProBorder
-                                            )
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (item.isDone) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                                    contentDescription = if (item.isDone) "Sudah dibuat" else "Belum dibuat",
-                                                    tint = if (item.isDone) AccentEmerald else TextGray,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                                Text(
-                                                    text = if (qtyLabel.isNotEmpty()) "$qtyLabel • ${item.name}" else item.name,
-                                                    style = NotaTheme.typography.body.copy(
-                                                        fontSize = 13.sp,
-                                                        fontWeight = if (item.isDone) FontWeight.Normal else FontWeight.SemiBold,
-                                                        textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None
-                                                    ),
-                                                    color = if (item.isDone) TextGray else Color.White,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = if (item.isDone) AccentEmerald.copy(alpha = 0.2f) else AccentAmber.copy(alpha = 0.18f)
-                                                ) {
-                                                    Text(
-                                                        text = if (item.isDone) "Sudah Dibuat" else "Belum",
-                                                        style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                                        color = if (item.isDone) AccentEmerald else AccentAmber,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
+                                        NotaChecklistItemRow(
+                                            notaId = nota.id,
+                                            index = index,
+                                            item = item,
+                                            onToggleFullDone = { viewModel.toggleNotaItemDone(nota.id, index) },
+                                            onSetDoneQuantity = { qty -> viewModel.setNotaItemDoneQuantity(nota.id, index, qty) }
+                                        )
                                     }
                                 }
                             }

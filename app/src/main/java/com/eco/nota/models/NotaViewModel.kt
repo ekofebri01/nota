@@ -744,7 +744,43 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             val targetNota = notas.value.find { it.id == notaId } ?: return@launch
             if (itemIndex !in targetNota.items.indices) return@launch
             val updatedItems = targetNota.items.mapIndexed { idx, item ->
-                if (idx == itemIndex) item.copy(isDone = !item.isDone) else item
+                if (idx == itemIndex) {
+                    val total = item.parsedTotalQty()
+                    val nextDone = !item.isFullyDone()
+                    item.copy(
+                        isDone = nextDone,
+                        doneQuantity = if (nextDone) total else 0.0
+                    )
+                } else {
+                    item
+                }
+            }
+            val itemsJson = try {
+                jsonFormat.encodeToString(updatedItems)
+            } catch (e: Exception) {
+                return@launch
+            }
+            dao.updateItemsJson(notaId, itemsJson)
+            performAutoBackup(showToast = false)
+        }
+    }
+
+    fun setNotaItemDoneQuantity(notaId: String, itemIndex: Int, doneQty: Double) {
+        viewModelScope.launch {
+            val targetNota = notas.value.find { it.id == notaId } ?: return@launch
+            if (itemIndex !in targetNota.items.indices) return@launch
+            val updatedItems = targetNota.items.mapIndexed { idx, item ->
+                if (idx == itemIndex) {
+                    val total = item.parsedTotalQty()
+                    val clamped = kotlin.math.round(doneQty.coerceIn(0.0, total) * 100.0) / 100.0
+                    val fullyDone = clamped >= total - 1e-6
+                    item.copy(
+                        isDone = fullyDone,
+                        doneQuantity = if (fullyDone) total else clamped
+                    )
+                } else {
+                    item
+                }
             }
             val itemsJson = try {
                 jsonFormat.encodeToString(updatedItems)
@@ -760,7 +796,13 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val targetNota = notas.value.find { it.id == notaId } ?: return@launch
             if (targetNota.items.isEmpty()) return@launch
-            val updatedItems = targetNota.items.map { it.copy(isDone = allDone) }
+            val updatedItems = targetNota.items.map { item ->
+                val total = item.parsedTotalQty()
+                item.copy(
+                    isDone = allDone,
+                    doneQuantity = if (allDone) total else 0.0
+                )
+            }
             val itemsJson = try {
                 jsonFormat.encodeToString(updatedItems)
             } catch (e: Exception) {

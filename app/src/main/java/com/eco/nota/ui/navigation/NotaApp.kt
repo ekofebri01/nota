@@ -283,6 +283,7 @@ fun NotaApp(
                         onUpdateClick = { viewModel.showUpdateDialog() },
                         onDismissUpdate = { viewModel.dismissUpdateBanner() },
                         onToggleItemDone = { notaId, index -> viewModel.toggleNotaItemDone(notaId, index) },
+                        onSetItemDoneQuantity = { notaId, index, doneQty -> viewModel.setNotaItemDoneQuantity(notaId, index, doneQty) },
                         onSetAllItemsDone = { notaId, allDone -> viewModel.setAllNotaItemsDone(notaId, allDone) },
                         onTogglePickedUp = { notaId, isPickedUp -> viewModel.updateNotaPickedUp(notaId, isPickedUp) },
                         onTogglePaymentStatus = { notaId, newStatus -> viewModel.updateNotaStatus(notaId, newStatus) }

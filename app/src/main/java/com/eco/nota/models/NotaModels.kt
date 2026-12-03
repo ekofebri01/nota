@@ -30,8 +30,42 @@ data class NotaItemInput(
     val quantity: String = "1",
     val unit: String = "",
     val price: String = "",
-    val isDone: Boolean = false
+    val isDone: Boolean = false,
+    val doneQuantity: Double? = null
 )
+
+fun NotaItemInput.parsedTotalQty(): Double {
+    return quantity.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+}
+
+fun NotaItemInput.resolvedDoneQty(): Double {
+    val total = parsedTotalQty()
+    val raw = doneQuantity ?: if (isDone) total else 0.0
+    return raw.coerceIn(0.0, total)
+}
+
+fun NotaItemInput.isFullyDone(): Boolean {
+    return resolvedDoneQty() >= parsedTotalQty() - 1e-6
+}
+
+fun NotaItemInput.isPartiallyDone(): Boolean {
+    val done = resolvedDoneQty()
+    val total = parsedTotalQty()
+    return done > 1e-6 && done < total - 1e-6
+}
+
+fun formatQuantityAmount(value: Double): String {
+    val safe = if (value < 1e-6) 0.0 else value
+    val rounded = kotlin.math.round(safe)
+    return if (kotlin.math.abs(safe - rounded) < 1e-4) {
+        rounded.toLong().toString()
+    } else {
+        java.math.BigDecimal.valueOf(safe)
+            .setScale(2, java.math.RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+    }
+}
 
 @Serializable
 data class Product(

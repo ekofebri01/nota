@@ -91,6 +91,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eco.nota.models.Nota
+import com.eco.nota.models.formatQuantityAmount
+import com.eco.nota.models.isFullyDone
+import com.eco.nota.models.isPartiallyDone
+import com.eco.nota.models.parsedTotalQty
+import com.eco.nota.models.resolvedDoneQty
+import com.eco.nota.ui.components.NotaChecklistItemRow
 import com.eco.nota.ui.theme.AccentAmber
 import com.eco.nota.ui.theme.AccentBlue
 import com.eco.nota.ui.theme.AccentEmerald
@@ -115,6 +121,7 @@ fun HomeScreen(
     onUpdateClick: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     onToggleItemDone: (notaId: String, itemIndex: Int) -> Unit = { _, _ -> },
+    onSetItemDoneQuantity: (notaId: String, itemIndex: Int, doneQty: Double) -> Unit = { _, _, _ -> },
     onSetAllItemsDone: (notaId: String, allDone: Boolean) -> Unit = { _, _ -> },
     onTogglePickedUp: (notaId: String, isPickedUp: Boolean) -> Unit = { _, _ -> },
     onTogglePaymentStatus: (notaId: String, newStatus: String) -> Unit = { _, _ -> }
@@ -925,6 +932,7 @@ fun HomeScreen(
                                 }
                             },
                             onToggleItemDone = { itemIndex -> onToggleItemDone(nota.id, itemIndex) },
+                            onSetItemDoneQuantity = { itemIndex, doneQty -> onSetItemDoneQuantity(nota.id, itemIndex, doneQty) },
                             onSetAllItemsDone = { allDone -> onSetAllItemsDone(nota.id, allDone) },
                             onTogglePickedUp = { onTogglePickedUp(nota.id, !nota.isPickedUp) },
                             onTogglePaymentStatus = {
@@ -1047,6 +1055,7 @@ fun NotaItemCard(
     isChecklistExpanded: Boolean = false,
     onToggleChecklistExpand: () -> Unit = {},
     onToggleItemDone: (Int) -> Unit = {},
+    onSetItemDoneQuantity: (Int, Double) -> Unit = { _, _ -> },
     onSetAllItemsDone: (Boolean) -> Unit = {},
     onTogglePickedUp: () -> Unit = {},
     onTogglePaymentStatus: () -> Unit = {},
@@ -1057,9 +1066,11 @@ fun NotaItemCard(
     val statusColor = if (isLunas) AccentEmerald else AccentAmber
     val paymentCategory = getPaymentCategory(nota.paymentMethod)
     val paymentIcon = getPaymentIcon(paymentCategory)
-    val doneCount = nota.items.count { it.isDone }
+    val doneCount = nota.items.count { it.isFullyDone() }
+    val partialCount = nota.items.count { it.isPartiallyDone() }
     val totalCount = nota.items.size
     val allItemsDone = totalCount > 0 && doneCount == totalCount
+    val hasPartialProgress = partialCount > 0
 
     Card(
         modifier = Modifier
@@ -1145,15 +1156,28 @@ fun NotaItemCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
 
+                            val partialColor = Color(0xFF38BDF8)
                             val progressBg = when {
                                 allItemsDone -> AccentEmerald.copy(alpha = 0.2f)
+                                hasPartialProgress -> partialColor.copy(alpha = 0.2f)
                                 doneCount > 0 -> AccentAmber.copy(alpha = 0.2f)
                                 else -> ProCardSurfaceLight
                             }
                             val progressTint = when {
                                 allItemsDone -> AccentEmerald
+                                hasPartialProgress -> partialColor
                                 doneCount > 0 -> AccentAmber
                                 else -> TextGray
+                            }
+                            val badgeText = when {
+                                allItemsDone -> "Dibuat $doneCount/$totalCount"
+                                totalCount == 1 && partialCount == 1 -> {
+                                    val singleItem = nota.items.first()
+                                    "Dibuat ${formatQuantityAmount(singleItem.resolvedDoneQty())}/${formatQuantityAmount(singleItem.parsedTotalQty())}"
+                                }
+                                hasPartialProgress -> "Sebagian $doneCount/$totalCount"
+                                doneCount > 0 -> "Dibuat $doneCount/$totalCount"
+                                else -> "Pesanan 0/$totalCount"
                             }
                             Surface(
                                 modifier = Modifier
@@ -1173,7 +1197,7 @@ fun NotaItemCard(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
-                                        text = if (allItemsDone) "Dibuat $doneCount/$totalCount" else "Pesanan $doneCount/$totalCount",
+                                        text = badgeText,
                                         style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                         color = progressTint
                                     )
@@ -1448,8 +1472,17 @@ fun NotaItemCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val headerText = when {
+                            allItemsDone -> "PESANAN SUDAH DIBUAT ($doneCount/$totalCount)"
+                            totalCount == 1 && partialCount == 1 -> {
+                                val singleItem = nota.items.first()
+                                "PESANAN DIBUAT (${formatQuantityAmount(singleItem.resolvedDoneQty())}/${formatQuantityAmount(singleItem.parsedTotalQty())})"
+                            }
+                            partialCount > 0 -> "PESANAN DIBUAT ($doneCount/$totalCount • $partialCount SEBAGIAN)"
+                            else -> "PESANAN SUDAH DIBUAT ($doneCount/$totalCount)"
+                        }
                         Text(
-                            text = "PESANAN SUDAH DIBUAT ($doneCount/$totalCount)",
+                            text = headerText,
                             style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
                             color = TextMuted
                         )
@@ -1466,66 +1499,13 @@ fun NotaItemCard(
                     }
 
                     nota.items.forEachIndexed { index, item ->
-                        val qtyStr = item.quantity.trim()
-                        val unitStr = item.unit.trim()
-                        val qtyLabel = when {
-                            qtyStr.isNotEmpty() && unitStr.isNotEmpty() -> "$qtyStr $unitStr"
-                            qtyStr.isNotEmpty() -> "${qtyStr}x"
-                            else -> ""
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 40.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onToggleItemDone(index) }
-                                .testTag("nota_item_check_${nota.id}_$index"),
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (item.isDone) AccentEmerald.copy(alpha = 0.1f) else ProCardSurfaceLight.copy(alpha = 0.6f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (item.isDone) AccentEmerald.copy(alpha = 0.35f) else ProBorder.copy(alpha = 0.5f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (item.isDone) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                    contentDescription = if (item.isDone) "Sudah dibuat" else "Belum dibuat",
-                                    tint = if (item.isDone) AccentEmerald else TextGray,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (qtyLabel.isNotEmpty()) "$qtyLabel • ${item.name}" else item.name,
-                                        style = NotaTheme.typography.body.copy(
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (item.isDone) FontWeight.Normal else FontWeight.SemiBold,
-                                            textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None
-                                        ),
-                                        color = if (item.isDone) TextGray else Color.White,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(5.dp),
-                                    color = if (item.isDone) AccentEmerald.copy(alpha = 0.2f) else AccentAmber.copy(alpha = 0.18f)
-                                ) {
-                                    Text(
-                                        text = if (item.isDone) "Sudah Dibuat" else "Belum",
-                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                                        color = if (item.isDone) AccentEmerald else AccentAmber,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
+                        NotaChecklistItemRow(
+                            notaId = nota.id,
+                            index = index,
+                            item = item,
+                            onToggleFullDone = { onToggleItemDone(index) },
+                            onSetDoneQuantity = { qty -> onSetItemDoneQuantity(index, qty) }
+                        )
                     }
                 }
             }
