@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.3",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.3)",
+    "description": "feat(models): support partial completion for nota items."
+  },
+  {
     "version": "1.9.2",
     "icon": "star",
     "title": "Gaya Font Kustom, Unduh Font Web & Catatan di Riwayat Nota (v1.9.2)",

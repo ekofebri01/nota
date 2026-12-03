@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.3] — Pembaruan Aplikasi (2026-12-03)
+- feat(models): support partial completion for nota items
+
+---
+
 ## [v1.9.2] — Gaya Font Kustom, Unduh Font Web & Catatan di Riwayat Nota (2026-12-03)
 - **Gaya Font Aplikasi & Unduh Font dari Web**: Menambahkan menu **Pengaturan > Gaya Font Aplikasi** dengan pratinjau langsung, 8 pilihan font bawaan (**Default Sistem**, **Plus Jakarta Sans**, **Poppins**, **Inter**, **Montserrat**, **Roboto Mono**, **JetBrains Mono**, dan **Playfair Display**), katalog Google Fonts siap unduh 1-ketuk, serta kolom pengunduhan langsung via nama Google Font atau URL file `.ttf`/`.otf` yang tersimpan offline di perangkat.
 - **Catatan Tambahan di Riwayat Nota**: Catatan tambahan transaksi kini tampil langsung di kartu **Riwayat Nota** pada halaman utama (dan pada daftar **Ambil Nota**) apabila nota memiliki catatan.
