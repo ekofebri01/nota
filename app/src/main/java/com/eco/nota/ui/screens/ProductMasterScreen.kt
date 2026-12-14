@@ -118,6 +118,11 @@ fun ProductMasterScreen(
     var productToDelete by remember { mutableStateOf<Product?>(null) }
     var isImporting by remember { mutableStateOf(false) }
 
+    var isBatchSelecting by remember { mutableStateOf(false) }
+    val selectedProductIds = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    var showBatchCategoryDialog by remember { mutableStateOf(false) }
+    var showBatchUnitDialog by remember { mutableStateOf(false) }
+
     BackHandler(enabled = visible && !showAddDialog && productToEdit == null && productToDelete == null) {
         onDismiss()
     }
@@ -197,6 +202,36 @@ fun ProductMasterScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (products.isNotEmpty() && onSelectProduct == null) {
+                            Surface(
+                                modifier = Modifier.clickable {
+                                    isBatchSelecting = !isBatchSelecting
+                                    if (!isBatchSelecting) selectedProductIds.clear()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isBatchSelecting) AccentBlue else AccentBlue.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Category,
+                                        contentDescription = null,
+                                        tint = if (isBatchSelecting) Color.White else Color(0xFF7DE3FF),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (isBatchSelecting) "Selesai" else "Batch",
+                                        style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.5.sp),
+                                        color = if (isBatchSelecting) Color.White else Color(0xFF7DE3FF)
+                                    )
+                                }
+                            }
+                        }
+
                         if (notas.isNotEmpty() && onSelectProduct == null) {
                             Surface(
                                 modifier = Modifier.clickable(enabled = !isImporting) {
@@ -424,6 +459,12 @@ fun ProductMasterScreen(
                     items(filteredProducts, key = { it.id }) { product ->
                         ProductItemCard(
                             product = product,
+                            isBatchMode = isBatchSelecting,
+                            isSelected = selectedProductIds[product.id] == true,
+                            onCheckedChange = { checked ->
+                                if (checked) selectedProductIds[product.id] = true
+                                else selectedProductIds.remove(product.id)
+                            },
                             onCardClick = {
                                 if (onSelectProduct != null) {
                                     onSelectProduct(product)
@@ -440,6 +481,54 @@ fun ProductMasterScreen(
                     }
                 }
             }
+                }
+            }
+
+            // Bottom Batch Action Bar
+            if (isBatchSelecting && selectedProductIds.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 76.dp, start = 16.dp, end = 16.dp)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = ProCardSurface,
+                    border = BorderStroke(1.5.dp, AccentBlue),
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${selectedProductIds.size} dipilih",
+                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                            color = Color.White
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = { showBatchCategoryDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Text("Edit Kategori", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            Button(
+                                onClick = { showBatchUnitDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Text("Edit Satuan", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -464,6 +553,39 @@ fun ProductMasterScreen(
             }
         }
     }
+
+    // Batch Category Edit Dialog
+    BatchCategoryEditDialog(
+        visible = showBatchCategoryDialog,
+        existingCategories = categories.drop(1),
+        selectedCount = selectedProductIds.size,
+        onDismiss = { showBatchCategoryDialog = false },
+        onConfirm = { newCat ->
+            val ids = selectedProductIds.keys.toList()
+            viewModel.batchUpdateProducts(ids, newCategory = newCat, newUnit = null) { count ->
+                Toast.makeText(context, "Berhasil memperbarui kategori $count produk", Toast.LENGTH_SHORT).show()
+                showBatchCategoryDialog = false
+                isBatchSelecting = false
+                selectedProductIds.clear()
+            }
+        }
+    )
+
+    // Batch Unit Edit Dialog
+    BatchUnitEditDialog(
+        visible = showBatchUnitDialog,
+        selectedCount = selectedProductIds.size,
+        onDismiss = { showBatchUnitDialog = false },
+        onConfirm = { newU ->
+            val ids = selectedProductIds.keys.toList()
+            viewModel.batchUpdateProducts(ids, newCategory = null, newUnit = newU) { count ->
+                Toast.makeText(context, "Berhasil memperbarui satuan $count produk", Toast.LENGTH_SHORT).show()
+                showBatchUnitDialog = false
+                isBatchSelecting = false
+                selectedProductIds.clear()
+            }
+        }
+    )
 
     // Add or Edit Product Floating Window
     ProductFormDialog(
@@ -533,6 +655,9 @@ fun ProductMasterScreen(
 @Composable
 private fun ProductItemCard(
     product: Product,
+    isBatchMode: Boolean = false,
+    isSelected: Boolean = false,
+    onCheckedChange: (Boolean) -> Unit = {},
     onCardClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
@@ -540,10 +665,21 @@ private fun ProductItemCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onCardClick),
+            .clickable(onClick = {
+                if (isBatchMode) {
+                    onCheckedChange(!isSelected)
+                } else {
+                    onCardClick()
+                }
+            }),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = ProCardSurface),
-        border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient)
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) AccentBlue.copy(alpha = 0.22f) else ProCardSurface
+        ),
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            brush = if (isSelected) androidx.compose.ui.graphics.SolidColor(AccentBlue) else com.eco.nota.ui.theme.CardBorderGradient
+        )
     ) {
         Row(
             modifier = Modifier
@@ -557,6 +693,17 @@ private fun ProductItemCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (isBatchMode) {
+                    androidx.compose.material3.Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = onCheckedChange,
+                        colors = androidx.compose.material3.CheckboxDefaults.colors(
+                            checkedColor = AccentBlue,
+                            uncheckedColor = TextMuted
+                        )
+                    )
+                }
+
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = AccentBlue.copy(alpha = 0.18f),
@@ -619,36 +766,235 @@ private fun ProductItemCard(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(
-                    onClick = onEditClick,
-                    modifier = Modifier.size(32.dp)
+            if (!isBatchMode) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "Edit",
-                        tint = Color(0xFF7DE3FF),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                    IconButton(
+                        onClick = onEditClick,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Edit",
+                            tint = Color(0xFF7DE3FF),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
 
-                IconButton(
-                    onClick = onDeleteClick,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Hapus",
-                        tint = AccentRose,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    IconButton(
+                        onClick = onDeleteClick,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Hapus",
+                            tint = AccentRose,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BatchCategoryEditDialog(
+    visible: Boolean,
+    existingCategories: List<String>,
+    selectedCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    if (!visible) return
+    var categoryInput by remember { mutableStateOf("") }
+    val categorySuggestions = remember(categoryInput, existingCategories) {
+        val query = categoryInput.trim()
+        existingCategories
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .filter { query.isBlank() || it.contains(query, ignoreCase = true) }
+            .sortedBy { it.lowercase() }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "Batch Edit Kategori ($selectedCount Produk)",
+                style = NotaTheme.typography.heading.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                color = Color.White
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Masukkan kategori baru yang akan diterapkan ke semua produk terpilih:",
+                    style = NotaTheme.typography.body.copy(fontSize = 13.sp),
+                    color = TextGray
+                )
+                OutlinedTextField(
+                    value = categoryInput,
+                    onValueChange = { categoryInput = it },
+                    placeholder = { Text("Contoh: Tingwe / Umum / Rokok", color = TextMuted, fontSize = 13.sp) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentBlue,
+                        unfocusedBorderColor = ProBorder,
+                        focusedContainerColor = ProCardSurfaceLight,
+                        unfocusedContainerColor = ProCardSurfaceLight,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    singleLine = true
+                )
+
+                if (categorySuggestions.isNotEmpty()) {
+                    Text("Kategori Tersimpan:", style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = TextMuted)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        categorySuggestions.forEach { c ->
+                            Surface(
+                                modifier = Modifier.clickable { categoryInput = c },
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (categoryInput.equals(c, true)) AccentBlue.copy(alpha = 0.25f) else ProCardSurfaceLight,
+                                border = BorderStroke(1.dp, if (categoryInput.equals(c, true)) AccentBlue else ProBorder)
+                            ) {
+                                Text(
+                                    text = c,
+                                    style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                                    color = if (categoryInput.equals(c, true)) Color(0xFF7DE3FF) else TextGray,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (categoryInput.isNotBlank()) {
+                        onConfirm(categoryInput.trim())
+                    }
+                },
+                enabled = categoryInput.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Terapkan", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = TextGray, fontWeight = FontWeight.Bold)
+            }
+        },
+        containerColor = ProCardSurface,
+        shape = RoundedCornerShape(16.dp)
+    )
+}
+
+@Composable
+private fun BatchUnitEditDialog(
+    visible: Boolean,
+    selectedCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    if (!visible) return
+    var unitInput by remember { mutableStateOf("Pcs") }
+    val quickUnits = listOf("Pcs", "Pack", "Slop", "Bungkus", "Kg", "Box", "Botol", "Lusin", "Gram", "Unit")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "Batch Edit Satuan ($selectedCount Produk)",
+                style = NotaTheme.typography.heading.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                color = Color.White
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Masukkan satuan baru yang akan diterapkan ke semua produk terpilih:",
+                    style = NotaTheme.typography.body.copy(fontSize = 13.sp),
+                    color = TextGray
+                )
+                OutlinedTextField(
+                    value = unitInput,
+                    onValueChange = { unitInput = it },
+                    placeholder = { Text("Pcs / Pack / Box", color = TextMuted, fontSize = 13.sp) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentBlue,
+                        unfocusedBorderColor = ProBorder,
+                        focusedContainerColor = ProCardSurfaceLight,
+                        unfocusedContainerColor = ProCardSurfaceLight,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    singleLine = true
+                )
+
+                Text("Satuan Cepat:", style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = TextMuted)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    quickUnits.forEach { u ->
+                        Surface(
+                            modifier = Modifier.clickable { unitInput = u },
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (unitInput.equals(u, true)) AccentBlue.copy(alpha = 0.25f) else ProCardSurfaceLight,
+                            border = BorderStroke(1.dp, if (unitInput.equals(u, true)) AccentBlue else ProBorder)
+                        ) {
+                            Text(
+                                text = u,
+                                style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                                color = if (unitInput.equals(u, true)) Color(0xFF7DE3FF) else TextGray,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (unitInput.isNotBlank()) {
+                        onConfirm(unitInput.trim())
+                    }
+                },
+                enabled = unitInput.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Terapkan", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = TextGray, fontWeight = FontWeight.Bold)
+            }
+        },
+        containerColor = ProCardSurface,
+        shape = RoundedCornerShape(16.dp)
+    )
 }
 
 @Composable

@@ -13,23 +13,37 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
@@ -44,6 +58,7 @@ import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -51,6 +66,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,9 +86,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.eco.nota.models.Nota
 import com.eco.nota.models.NotaViewModel
 import com.eco.nota.service.NotificationActionService
@@ -107,6 +127,7 @@ fun NotaApp(
     var showProductMaster by remember { mutableStateOf(false) }
     var showCustomerMaster by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showSideDrawer by remember { mutableStateOf(false) }
     var notaToEdit by remember { mutableStateOf<Nota?>(null) }
     var cachedNotaToEdit by remember { mutableStateOf<Nota?>(null) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -182,7 +203,7 @@ fun NotaApp(
     }
 
     // Back handler for confirmation before exiting app on home screen
-    BackHandler(enabled = !showSettings && selectedNota == null && !showCreateNota && !showQuickNotaPicker && notaToEdit == null && !showProductMaster && !showCustomerMaster) {
+    BackHandler(enabled = !showSettings && selectedNota == null && !showCreateNota && !showQuickNotaPicker && notaToEdit == null && !showProductMaster && !showCustomerMaster && !showSideDrawer) {
         showExitDialog = true
     }
 
@@ -262,11 +283,7 @@ fun NotaApp(
                 topBar = {
                     MainAppBar(
                         title = "Nota Kasir",
-                        quickNotificationEnabled = quickNotificationEnabled,
-                        onQuickNotificationToggle = toggleQuickNotification,
-                        onProductsClicked = { showProductMaster = true },
-                        onCustomersClicked = { showCustomerMaster = true },
-                        onSettingsClicked = { showSettings = true }
+                        onLogoClick = { showSideDrawer = true }
                     )
                 }
             ) { innerPadding ->
@@ -338,6 +355,18 @@ fun NotaApp(
                 showCreateNota = true
             }
         )
+
+        MechanicalPneumaticDrawer(
+            visible = showSideDrawer,
+            onDismiss = { showSideDrawer = false },
+            businessProfile = businessProfile,
+            quickNotificationEnabled = quickNotificationEnabled,
+            onQuickNotificationToggle = toggleQuickNotification,
+            onProductsClicked = { showProductMaster = true },
+            onCustomersClicked = { showCustomerMaster = true },
+            onSettingsClicked = { showSettings = true },
+            currentVersion = viewModel.currentAppVersion
+        )
     }
 
     if (updateInfo != null && updateInfo!!.hasUpdate && !updateDialogDismissed) {
@@ -356,27 +385,30 @@ fun NotaApp(
 @Composable
 fun MainAppBar(
     title: String,
-    quickNotificationEnabled: Boolean = false,
-    onQuickNotificationToggle: () -> Unit = {},
-    onProductsClicked: () -> Unit = {},
-    onCustomersClicked: () -> Unit = {},
-    onSettingsClicked: () -> Unit
+    onLogoClick: () -> Unit
 ) {
     Surface(
         color = NotaTheme.colors.backgroundMain,
-        modifier = Modifier.fillMaxWidth().bottomGlowLine()
+        modifier = Modifier
+            .fillMaxWidth()
+            .bottomGlowLine()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(48.dp)
-                .padding(start = 14.dp, end = 4.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onLogoClick)
+                    .testTag("topbar_logo_drawer_button")
+                    .padding(vertical = 4.dp, horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -414,66 +446,230 @@ fun MainAppBar(
                     )
                 }
             }
+        }
+    }
+}
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
+@OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)
+@Composable
+fun MechanicalPneumaticDrawer(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    businessProfile: com.eco.nota.models.BusinessProfile,
+    quickNotificationEnabled: Boolean,
+    onQuickNotificationToggle: () -> Unit,
+    onProductsClicked: () -> Unit,
+    onCustomersClicked: () -> Unit,
+    onSettingsClicked: () -> Unit,
+    currentVersion: String
+) {
+    val transitionState = remember { MutableTransitionState(false) }
+    transitionState.targetState = visible
+
+    if (!transitionState.currentState && !transitionState.targetState && transitionState.isIdle) {
+        return
+    }
+
+    BackHandler(enabled = visible) {
+        onDismiss()
+    }
+
+    val transition = rememberTransition(transitionState, label = "FloatingDrawerTransition")
+    val slideProgress by transition.animateFloat(
+        transitionSpec = {
+            if (targetState) {
+                tween(
+                    durationMillis = 360,
+                    easing = CubicBezierEasing(0.18f, 0.90f, 0.24f, 1.0f)
+                )
+            } else {
+                tween(
+                    durationMillis = 280,
+                    easing = CubicBezierEasing(0.36f, 0.04f, 0.20f, 1.0f)
+                )
+            }
+        },
+        label = "SlideProgress"
+    ) { isOpen ->
+        if (isOpen) 1f else 0f
+    }
+
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(100f)
+    ) {
+        val maxW = maxWidth
+        val maxH = maxHeight
+        val leftMarginDp = 14.dp
+        val panelWidthDp = (maxW * 0.72f).coerceIn(248.dp, 304.dp)
+
+        val panelWidthPx = with(density) { panelWidthDp.toPx() }
+        val leftMarginPx = with(density) { leftMarginDp.toPx() }
+        val hiddenOffsetPx = -panelWidthPx - with(density) { 16.dp.toPx() }
+        val currentPanelLeftPx = hiddenOffsetPx + (leftMarginPx - hiddenOffsetPx) * slideProgress
+
+        // Scrim backdrop
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.66f * slideProgress))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+        )
+
+        // Content-sized Floating Side Panel
+        Surface(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset { IntOffset(currentPanelLeftPx.roundToInt(), 0) }
+                .width(panelWidthDp)
+                .wrapContentHeight()
+                .heightIn(max = (maxH - 72.dp).coerceAtLeast(240.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                ),
+            color = ProCardSurface,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient),
+            shadowElevation = 24.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .ambientGlow()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                IconButton(
-                    onClick = onQuickNotificationToggle,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .testTag("topbar_quick_notification_toggle")
+                // Header Store Profile / App Title
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = if (quickNotificationEnabled) {
-                            Icons.Default.NotificationsActive
-                        } else {
-                            Icons.Default.NotificationsNone
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF4C6FFF).copy(alpha = 0.25f),
+                        border = BorderStroke(1.dp, Color(0xFF4C6FFF)),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ReceiptLong,
+                                contentDescription = null,
+                                tint = Color(0xFF7DE3FF),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = businessProfile.name.ifBlank { "Nota Kasir Pro" },
+                            style = NotaTheme.typography.heading.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Versi $currentVersion • Pro Edition",
+                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                            color = Color(0xFF7DE3FF)
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = com.eco.nota.ui.theme.ProBorder)
+
+                // Menu Items
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Notifikasi Pintas
+                    ListItem(
+                        headlineContent = { Text("Notifikasi Pintas", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
+                        supportingContent = { Text(if (quickNotificationEnabled) "Aktif di bar status" else "Ketuk untuk mengaktifkan", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
+                        leadingContent = {
+                            Icon(
+                                imageVector = if (quickNotificationEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                                contentDescription = null,
+                                tint = if (quickNotificationEnabled) AccentEmerald else TextGray
+                            )
                         },
-                        contentDescription = if (quickNotificationEnabled) {
-                            "Matikan Notifikasi Pintas"
-                        } else {
-                            "Aktifkan Notifikasi Pintas"
+                        trailingContent = {
+                            Switch(
+                                checked = quickNotificationEnabled,
+                                onCheckedChange = { onQuickNotificationToggle() },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = AccentEmerald
+                                )
+                            )
                         },
-                        tint = if (quickNotificationEnabled) AccentEmerald else TextGray,
-                        modifier = Modifier.size(21.dp)
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onQuickNotificationToggle() }
+                            .testTag("drawer_quick_notification_item")
                     )
-                }
 
-                IconButton(
-                    onClick = onCustomersClicked,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        Icons.Default.People,
-                        contentDescription = "Database Pelanggan",
-                        tint = Color(0xFF7DE3FF),
-                        modifier = Modifier.size(21.dp)
+                    // Database Pelanggan
+                    ListItem(
+                        headlineContent = { Text("Database Pelanggan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
+                        supportingContent = { Text("Kelola data & alamat pelanggan", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
+                        leadingContent = {
+                            Icon(Icons.Default.People, contentDescription = null, tint = Color(0xFF7DE3FF))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onDismiss()
+                                onCustomersClicked()
+                            }
+                            .testTag("drawer_customers_item")
                     )
-                }
 
-                IconButton(
-                    onClick = onProductsClicked,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Inventory2,
-                        contentDescription = "Master Produk",
-                        tint = Color(0xFF7DE3FF),
-                        modifier = Modifier.size(21.dp)
+                    // Master Produk
+                    ListItem(
+                        headlineContent = { Text("Master Produk & Harga", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
+                        supportingContent = { Text("Daftar barang, kategori, & satuan", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
+                        leadingContent = {
+                            Icon(Icons.Default.Inventory2, contentDescription = null, tint = Color(0xFF7DE3FF))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onDismiss()
+                                onProductsClicked()
+                            }
+                            .testTag("drawer_products_item")
                     )
-                }
 
-                IconButton(
-                    onClick = onSettingsClicked,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Settings,
-                        contentDescription = "Pengaturan",
-                        tint = NotaTheme.colors.textPrimary,
-                        modifier = Modifier.size(22.dp)
+                    // Pengaturan
+                    ListItem(
+                        headlineContent = { Text("Pengaturan Aplikasi", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
+                        supportingContent = { Text("Profil toko, QRIS, & tema font", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
+                        leadingContent = {
+                            Icon(Icons.Default.Settings, contentDescription = null, tint = Color(0xFF7DE3FF))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onDismiss()
+                                onSettingsClicked()
+                            }
+                            .testTag("drawer_settings_item")
                     )
                 }
             }

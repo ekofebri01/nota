@@ -2,8 +2,8 @@
   {
     "version": "1.9.4",
     "icon": "new_releases",
-    "title": "Pembaruan Aplikasi (v1.9.4)",
-    "description": "feat(category): add custom category management and rules engine."
+    "title": "Panel Menu Mengambang, Batch Edit Produk & Kategori Nota (v1.9.4)",
+    "description": "Menghadirkan panel menu samping mengambang yang ringkas dan menyesuaikan ukuran isi saat mengetuk logo kiri atas, dukungan edit massal kategori dan satuan pada Master Produk, serta pengelompokan kategori nota otomatis beserta ringkasan omzet per kategori."
   },
   {
     "version": "1.9.3",

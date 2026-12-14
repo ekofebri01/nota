@@ -1103,6 +1103,31 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun batchUpdateProducts(productIds: List<String>, newCategory: String?, newUnit: String?, onComplete: (Int) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val all = productDao.getAllProductsDirect()
+            var count = 0
+            val updatedList = all.map { entity ->
+                if (entity.id in productIds) {
+                    count++
+                    entity.copy(
+                        category = if (newCategory != null) newCategory.trim() else entity.category,
+                        unit = if (newUnit != null && newUnit.isNotBlank()) newUnit.trim() else entity.unit
+                    )
+                } else {
+                    entity
+                }
+            }
+            if (count > 0) {
+                productDao.insertProducts(updatedList)
+                performAutoBackup(showToast = false)
+            }
+            withContext(Dispatchers.Main) {
+                onComplete(count)
+            }
+        }
+    }
+
     fun saveCustomer(customer: Customer, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
         viewModelScope.launch(Dispatchers.IO) {
             val cleanName = customer.name.trim()

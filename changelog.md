@@ -4,8 +4,10 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
-## [v1.9.4] — Pembaruan Aplikasi (2026-12-14)
-- feat(category): add custom category management and rules engine
+## [v1.9.4] — Panel Menu Mengambang, Batch Edit Produk & Kategori Nota (2026-12-14)
+- **Panel Menu Samping Mengambang**: Memindahkan pintasan Notifikasi Pintas, Pelanggan, Produk, dan Pengaturan ke dalam panel menu mengambang yang ringkas menyesuaikan ukuran isi saat mengetuk logo **Nota Kasir PRO** di pojok kiri atas.
+- **Batch Edit Master Produk**: Menambahkan fitur seleksi multi-item untuk mengubah **Kategori** maupun **Satuan** produk secara massal langsung dari layar Master Produk.
+- **Kategori Nota & Ringkasan Omzet**: Menambahkan dukungan kategori nota otomatis dan ringkasan omzet per kategori.
 
 ---
 
