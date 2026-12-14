@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.4] — Pembaruan Aplikasi (2026-12-14)
+- feat(category): add custom category management and rules engine
+
+---
+
 ## [v1.9.3] — Pembaruan Aplikasi (2026-12-03)
 - feat(models): support partial completion for nota items
 

@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.4",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.4)",
+    "description": "feat(category): add custom category management and rules engine."
+  },
+  {
     "version": "1.9.3",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.3)",
