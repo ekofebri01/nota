@@ -52,6 +52,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -123,6 +124,7 @@ import coil.compose.AsyncImage
 import com.eco.nota.models.BusinessProfile
 import com.eco.nota.models.NotaViewModel
 import com.eco.nota.models.WhatsNewEntry
+import com.eco.nota.ui.components.CategoryRulesSheet
 import com.eco.nota.ui.components.FontSelectorSheet
 import com.eco.nota.ui.components.NotaTextField
 import com.eco.nota.ui.components.SettingsItem
@@ -149,6 +151,7 @@ fun SettingsScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showBackupScreen by remember { mutableStateOf(false) }
     var showFontPicker by remember { mutableStateOf(false) }
+    var showCategoryRules by remember { mutableStateOf(false) }
 
     LaunchedEffect(visible) {
         if (!visible) {
@@ -158,10 +161,11 @@ fun SettingsScreen(
             showAboutDialog = false
             showBackupScreen = false
             showFontPicker = false
+            showCategoryRules = false
         }
     }
 
-    BackHandler(enabled = visible && !showBusinessProfile && !showProductMaster && !showCustomerMaster && !showAboutDialog && !showBackupScreen && !showFontPicker) {
+    BackHandler(enabled = visible && !showBusinessProfile && !showProductMaster && !showCustomerMaster && !showAboutDialog && !showBackupScreen && !showFontPicker && !showCategoryRules) {
         onDismiss()
     }
 
@@ -420,6 +424,14 @@ fun SettingsScreen(
                         title = "Database Kontak Pelanggan",
                         subtitle = "Kelola kontak pelanggan, nomor HP & alamat tersimpan",
                         onClick = { showCustomerMaster = true }
+                    )
+
+                    val categoryRules by viewModel.categoryRules.collectAsState()
+                    SettingsItem(
+                        icon = Icons.Default.Category,
+                        title = "Kategori Nota & Aturan Otomatis",
+                        subtitle = "${categoryRules.size} aturan aktif • Atur kata kunci (Tingwe, Umum) & terapkan ke nota lama",
+                        onClick = { showCategoryRules = true }
                     )
                 }
 
@@ -735,6 +747,12 @@ fun SettingsScreen(
             visible = showFontPicker,
             viewModel = viewModel,
             onDismiss = { showFontPicker = false }
+        )
+
+        CategoryRulesSheet(
+            visible = showCategoryRules,
+            viewModel = viewModel,
+            onDismiss = { showCategoryRules = false }
         )
     }
 }

@@ -21,7 +21,19 @@ data class Nota(
     val paymentMethod: String = "Tunai",
     val notes: String = "",
     val items: List<NotaItemInput> = emptyList(),
-    val isPickedUp: Boolean = false
+    val isPickedUp: Boolean = false,
+    val category: String = ""
+) {
+    fun resolvedCategory(): String = category.trim().ifBlank { "Umum" }
+}
+
+@Serializable
+data class NotaCategoryRule(
+    val id: String,
+    val categoryName: String,
+    val keywords: List<String> = emptyList(),
+    val priority: Int = 50,
+    val isDefaultFallback: Boolean = false
 )
 
 @Serializable

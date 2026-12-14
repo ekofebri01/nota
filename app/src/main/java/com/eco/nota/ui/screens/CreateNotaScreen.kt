@@ -89,6 +89,7 @@ import com.eco.nota.ui.theme.ProCardSurface
 import com.eco.nota.ui.theme.ProCardSurfaceLight
 import com.eco.nota.ui.theme.TextGray
 import com.eco.nota.ui.theme.TextMuted
+import com.eco.nota.utils.NotaCategoryEngine
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -307,6 +308,7 @@ private fun CreateNotaFloatingBody(
     val savedNotas by viewModel.notas.collectAsState()
     val masterProducts by viewModel.products.collectAsState()
     val masterCustomers by viewModel.customers.collectAsState()
+    val categoryRules by viewModel.categoryRules.collectAsState()
     var activePickerItemIndex by remember { mutableStateOf<Int?>(null) }
 
     // 1. Unique Customers Suggestion list (dari Master Pelanggan + Riwayat Nota)
@@ -482,6 +484,41 @@ private fun CreateNotaFloatingBody(
     var shippingCost by remember { mutableStateOf(if (notaToEdit != null && notaToEdit.shippingCost > 0) notaToEdit.shippingCost.toString() else "") }
     var notes by remember { mutableStateOf(notaToEdit?.notes ?: "") }
 
+    val availableCategories = remember(categoryRules, savedNotas, masterProducts) {
+        NotaCategoryEngine.collectAvailableCategories(categoryRules, savedNotas, masterProducts)
+    }
+    val autoDetectedCategory by remember(items, masterProducts, categoryRules) {
+        derivedStateOf {
+            NotaCategoryEngine.resolveNotaCategory(items, masterProducts, categoryRules)
+        }
+    }
+    var selectedCategory by remember(notaToEdit) {
+        mutableStateOf(
+            notaToEdit?.category?.trim()?.takeIf { it.isNotEmpty() }
+                ?: NotaCategoryEngine.resolveNotaCategory(
+                    notaToEdit?.items ?: emptyList(),
+                    masterProducts,
+                    categoryRules
+                )
+        )
+    }
+    var isCategoryManual by remember(notaToEdit) {
+        mutableStateOf(
+            notaToEdit != null &&
+                notaToEdit.category.trim().isNotEmpty() &&
+                !notaToEdit.category.trim().equals(
+                    NotaCategoryEngine.resolveNotaCategory(notaToEdit.items, masterProducts, categoryRules),
+                    ignoreCase = true
+                )
+        )
+    }
+
+    LaunchedEffect(autoDetectedCategory, isCategoryManual) {
+        if (!isCategoryManual) {
+            selectedCategory = autoDetectedCategory
+        }
+    }
+
     val subtotal by remember {
         derivedStateOf {
             items.sumOf {
@@ -504,6 +541,7 @@ private fun CreateNotaFloatingBody(
         } else {
             val notaId = notaToEdit?.id ?: "NOTA_${System.currentTimeMillis()}"
             val finalRefCode = referenceCode.ifBlank { viewModel.generateNextInvoiceNumber(selectedDate) }
+            val finalCategory = selectedCategory.trim().ifBlank { autoDetectedCategory }
             val newNota = Nota(
                 id = notaId,
                 referenceCode = finalRefCode,
@@ -519,7 +557,8 @@ private fun CreateNotaFloatingBody(
                 paymentMethod = paymentMethod,
                 notes = notes,
                 items = items,
-                isPickedUp = notaToEdit?.isPickedUp ?: false
+                isPickedUp = notaToEdit?.isPickedUp ?: false,
+                category = finalCategory
             )
             viewModel.saveNota(newNota)
             Toast.makeText(context, if (notaToEdit != null) "Nota berhasil diperbarui!" else "Nota berhasil dibuat & disimpan!", Toast.LENGTH_SHORT).show()
@@ -593,7 +632,8 @@ private fun CreateNotaFloatingBody(
                             shippingCost = shipVal,
                             paymentMethod = paymentMethod,
                             notes = notes,
-                            items = items.filter { it.name.isNotBlank() }.ifEmpty { items }
+                            items = items.filter { it.name.isNotBlank() }.ifEmpty { items },
+                            category = selectedCategory.trim().ifBlank { autoDetectedCategory }
                         )
                         onOpenPreview(liveNota, saveNotaAction)
                     },
@@ -731,6 +771,24 @@ private fun CreateNotaFloatingBody(
                 },
                 onDeleteUnit = { viewModel.deleteUnit(it) },
                 onRestoreUnit = { viewModel.restoreUnit(it) }
+            )
+
+            NotaCategorySection(
+                selectedCategory = selectedCategory,
+                autoDetectedCategory = autoDetectedCategory,
+                isManualOverride = isCategoryManual,
+                availableCategories = availableCategories,
+                onSelectCategory = { newCat ->
+                    val clean = newCat.trim()
+                    if (clean.isNotEmpty()) {
+                        selectedCategory = clean
+                        isCategoryManual = !clean.equals(autoDetectedCategory, ignoreCase = true)
+                    }
+                },
+                onResetToAuto = {
+                    isCategoryManual = false
+                    selectedCategory = autoDetectedCategory
+                }
             )
 
             // Payment & Status Card

@@ -22,6 +22,7 @@ import com.eco.nota.utils.BackupContainer
 import com.eco.nota.utils.DownloadedWebFont
 import com.eco.nota.utils.FontDownloadState
 import com.eco.nota.utils.FontManager
+import com.eco.nota.utils.NotaCategoryEngine
 import com.eco.nota.utils.UpdateDownloadState
 import com.eco.nota.utils.UpdateManager
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +60,8 @@ data class NotaEntity(
     val paymentMethod: String,
     val notes: String,
     val itemsJson: String,
-    val isPickedUp: Boolean = false
+    val isPickedUp: Boolean = false,
+    val category: String = ""
 )
 
 @Dao
@@ -84,6 +86,9 @@ interface NotaDao {
 
     @Query("UPDATE notas SET isPickedUp = :isPickedUp WHERE id = :id")
     suspend fun updatePickedUp(id: String, isPickedUp: Boolean)
+
+    @Query("UPDATE notas SET category = :category WHERE id = :id")
+    suspend fun updateCategory(id: String, category: String)
 
     @Query("DELETE FROM notas")
     suspend fun deleteAll()
@@ -152,7 +157,7 @@ interface CustomerDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [NotaEntity::class, ProductEntity::class, CustomerEntity::class], version = 4, exportSchema = false)
+@Database(entities = [NotaEntity::class, ProductEntity::class, CustomerEntity::class], version = 5, exportSchema = false)
 abstract class NotaDatabase : RoomDatabase() {
     abstract fun notaDao(): NotaDao
     abstract fun productDao(): ProductDao
@@ -199,13 +204,19 @@ abstract class NotaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notas ADD COLUMN category TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): NotaDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     NotaDatabase::class.java,
                     "nota_database"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
                 INSTANCE = instance
                 instance
             }
@@ -277,7 +288,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                     paymentMethod = normalizePaymentMethod(entity.paymentMethod),
                     notes = entity.notes,
                     items = items,
-                    isPickedUp = entity.isPickedUp
+                    isPickedUp = entity.isPickedUp,
+                    category = entity.category.trim()
                 )
             }.sortedWith(
                 compareByDescending<Nota> { nota ->
@@ -360,6 +372,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     private val _fontDownloadState = MutableStateFlow<FontDownloadState>(FontDownloadState.Idle)
     val fontDownloadState: StateFlow<FontDownloadState> = _fontDownloadState
 
+    private val _categoryRules = MutableStateFlow(loadCategoryRules())
+    val categoryRules: StateFlow<List<NotaCategoryRule>> = _categoryRules
+
     private var downloadJob: Job? = null
 
     init {
@@ -378,9 +393,15 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 // ignore
             }
+            // Otomatis klasifikasikan kategori nota lama yang masih kosong
+            val categorizedCount = try {
+                backfillNotaCategoriesInternal(onlyEmpty = true)
+            } catch (e: Exception) {
+                0
+            }
             // Perform auto backup check/initialization if DB has items
             val existing = dao.getAllNotasDirect()
-            if (existing.isNotEmpty()) {
+            if (existing.isNotEmpty() || categorizedCount > 0) {
                 performAutoBackup(showToast = false)
             }
         }
@@ -504,6 +525,144 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         val isDownloaded = downloaded.any { it.id == saved } &&
             File(FontManager.getFontsDir(app), downloaded.first { it.id == saved }.fileName).exists()
         return if (isBuiltIn || isDownloaded) saved else FontManager.DEFAULT_FONT_ID
+    }
+
+    private fun loadCategoryRules(): List<NotaCategoryRule> {
+        val raw = prefs.getString("nota_category_rules_json", null)
+        val parsed = if (!raw.isNullOrBlank()) {
+            try {
+                jsonFormat.decodeFromString<List<NotaCategoryRule>>(raw)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+        val base = if (parsed.isNotEmpty()) parsed else NotaCategoryEngine.defaultRules()
+        val withFallback = if (base.any { it.isDefaultFallback }) {
+            base
+        } else {
+            base + NotaCategoryEngine.defaultRules().last()
+        }
+        return NotaCategoryEngine.sortedRules(withFallback)
+    }
+
+    private fun saveCategoryRulesInternal(rules: List<NotaCategoryRule>) {
+        val sorted = NotaCategoryEngine.sortedRules(rules)
+        _categoryRules.value = sorted
+        try {
+            prefs.edit().putString("nota_category_rules_json", jsonFormat.encodeToString(sorted)).apply()
+        } catch (_: Exception) {
+            // ignore
+        }
+    }
+
+    fun saveCategoryRule(rule: NotaCategoryRule) {
+        val cleanName = rule.categoryName.trim()
+        if (cleanName.isBlank()) return
+        val cleanKeywords = rule.keywords
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+
+        val current = _categoryRules.value.toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == rule.id }
+        val sanitized = rule.copy(
+            id = rule.id.ifBlank { "rule_${System.currentTimeMillis()}" },
+            categoryName = cleanName,
+            keywords = cleanKeywords
+        )
+        if (existingIdx >= 0) {
+            current[existingIdx] = sanitized
+        } else {
+            val dupIdx = current.indexOfFirst { it.categoryName.equals(cleanName, ignoreCase = true) }
+            if (dupIdx >= 0) {
+                val mergedKw = (current[dupIdx].keywords + cleanKeywords).distinctBy { it.lowercase() }
+                current[dupIdx] = current[dupIdx].copy(
+                    categoryName = cleanName,
+                    keywords = mergedKw,
+                    priority = sanitized.priority
+                )
+            } else {
+                current.add(sanitized)
+            }
+        }
+        saveCategoryRulesInternal(current)
+        viewModelScope.launch { performAutoBackup(showToast = false) }
+    }
+
+    fun deleteCategoryRule(ruleId: String) {
+        val target = _categoryRules.value.find { it.id == ruleId } ?: return
+        if (target.isDefaultFallback) return
+        val updated = _categoryRules.value.filterNot { it.id == ruleId }
+        saveCategoryRulesInternal(updated)
+        viewModelScope.launch { performAutoBackup(showToast = false) }
+    }
+
+    fun moveCategoryRulePriority(ruleId: String, moveUp: Boolean) {
+        val nonFallback = _categoryRules.value.filter { !it.isDefaultFallback }.toMutableList()
+        val fallback = _categoryRules.value.filter { it.isDefaultFallback }
+        val idx = nonFallback.indexOfFirst { it.id == ruleId }
+        if (idx == -1) return
+        val targetIdx = if (moveUp) idx - 1 else idx + 1
+        if (targetIdx !in nonFallback.indices) return
+        val swapped = nonFallback.removeAt(idx)
+        nonFallback.add(targetIdx, swapped)
+        val total = nonFallback.size
+        val reweighted = nonFallback.mapIndexed { i, rule ->
+            rule.copy(priority = 100 + (total - i) * 10)
+        }
+        saveCategoryRulesInternal(reweighted + fallback)
+        viewModelScope.launch { performAutoBackup(showToast = false) }
+    }
+
+    fun resetDefaultCategoryRules() {
+        saveCategoryRulesInternal(NotaCategoryEngine.defaultRules())
+        viewModelScope.launch { performAutoBackup(showToast = false) }
+    }
+
+    private suspend fun backfillNotaCategoriesInternal(onlyEmpty: Boolean): Int {
+        val allNotas = dao.getAllNotasDirect()
+        if (allNotas.isEmpty()) return 0
+        val currentProducts = productDao.getAllProductsDirect().map {
+            Product(
+                id = it.id,
+                name = it.name,
+                price = it.price,
+                unit = it.unit,
+                category = it.category,
+                code = it.code,
+                createdAt = it.createdAt
+            )
+        }
+        val activeRules = _categoryRules.value
+        var updatedCount = 0
+        for (entity in allNotas) {
+            if (onlyEmpty && entity.category.isNotBlank()) continue
+            val items = try {
+                jsonFormat.decodeFromString<List<NotaItemInput>>(entity.itemsJson)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val resolved = NotaCategoryEngine.resolveNotaCategory(items, currentProducts, activeRules)
+            if (resolved != entity.category.trim()) {
+                dao.updateCategory(entity.id, resolved)
+                updatedCount++
+            }
+        }
+        return updatedCount
+    }
+
+    fun applyCategoryRulesToExistingNotas(onlyEmpty: Boolean = true, onComplete: (Int) -> Unit = {}) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val updated = backfillNotaCategoriesInternal(onlyEmpty = onlyEmpty)
+            if (updated > 0) {
+                performAutoBackup(showToast = false)
+            }
+            withContext(Dispatchers.Main) {
+                onComplete(updated)
+            }
+        }
     }
 
     fun dismissUpdateDialog() {
@@ -631,6 +790,27 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 "[]"
             }
+            val existingProductsDomain = withContext(Dispatchers.IO) {
+                try {
+                    productDao.getAllProductsDirect().map {
+                        Product(
+                            id = it.id,
+                            name = it.name,
+                            price = it.price,
+                            unit = it.unit,
+                            category = it.category,
+                            code = it.code,
+                            createdAt = it.createdAt
+                        )
+                    }
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+            val activeRules = _categoryRules.value
+            val resolvedCategory = nota.category.trim().ifBlank {
+                NotaCategoryEngine.resolveNotaCategory(nota.items, existingProductsDomain, activeRules)
+            }
             val entity = NotaEntity(
                 id = nota.id,
                 referenceCode = nota.referenceCode.ifEmpty { generateRefCode(nota.date) },
@@ -649,7 +829,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 paymentMethod = normalizePaymentMethod(nota.paymentMethod),
                 notes = nota.notes,
                 itemsJson = itemsJson,
-                isPickedUp = nota.isPickedUp
+                isPickedUp = nota.isPickedUp,
+                category = resolvedCategory
             )
             dao.insertNota(entity)
 
@@ -664,6 +845,11 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                             if (!exists) {
                                 val priceVal = item.price.trim().replace(".", "").replace(",", "").toLongOrNull() ?: 0L
                                 val unitVal = item.unit.trim().ifBlank { "Pcs" }
+                                val inferredCat = NotaCategoryEngine.inferProductCategory(
+                                    productName = cleanName,
+                                    rules = activeRules,
+                                    fallback = resolvedCategory.ifBlank { NotaCategoryEngine.DEFAULT_FALLBACK_CATEGORY }
+                                )
                                 val prodId = "PROD_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
                                 val code = "PRD-${cleanName.take(3).uppercase()}-${System.currentTimeMillis().toString().takeLast(3)}"
                                 val productEntity = ProductEntity(
@@ -671,7 +857,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                                     name = cleanName,
                                     price = priceVal,
                                     unit = unitVal,
-                                    category = "Umum",
+                                    category = inferredCat,
                                     code = code,
                                     createdAt = System.currentTimeMillis()
                                 )
@@ -816,6 +1002,14 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     fun updateNotaPickedUp(notaId: String, isPickedUp: Boolean) {
         viewModelScope.launch {
             dao.updatePickedUp(notaId, isPickedUp)
+            performAutoBackup(showToast = false)
+        }
+    }
+
+    fun updateNotaCategory(notaId: String, newCategory: String) {
+        val clean = newCategory.trim().ifBlank { NotaCategoryEngine.getFallbackCategory(_categoryRules.value) }
+        viewModelScope.launch {
+            dao.updateCategory(notaId, clean)
             performAutoBackup(showToast = false)
         }
     }
@@ -1016,13 +1210,18 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                         ) {
                             val priceVal = item.price.trim().replace(".", "").replace(",", "").toLongOrNull() ?: 0L
                             val unitVal = item.unit.trim().ifBlank { "Pcs" }
+                            val inferredCat = NotaCategoryEngine.inferProductCategory(
+                                productName = cleanName,
+                                rules = _categoryRules.value,
+                                fallback = entity.category.trim().ifBlank { NotaCategoryEngine.DEFAULT_FALLBACK_CATEGORY }
+                            )
                             newEntities.add(
                                 ProductEntity(
                                     id = "PROD_${System.currentTimeMillis()}_${newEntities.size}",
                                     name = cleanName,
                                     price = priceVal,
                                     unit = unitVal,
-                                    category = "",
+                                    category = inferredCat,
                                     code = "",
                                     createdAt = System.currentTimeMillis()
                                 )
@@ -1122,11 +1321,41 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 container.invoiceConfig?.let {
                     saveInvoiceConfig(it)
                 }
+                if (container.categoryRules.isNotEmpty()) {
+                    saveCategoryRulesInternal(container.categoryRules)
+                }
+                val activeRules = _categoryRules.value
+                val backupProducts = container.products
+                for (prod in backupProducts) {
+                    val prodId = prod.id.ifBlank { "PROD_${System.currentTimeMillis()}" }
+                    val prodEntity = ProductEntity(
+                        id = prodId,
+                        name = prod.name,
+                        price = prod.price,
+                        unit = prod.unit.ifBlank { "Pcs" },
+                        category = prod.category,
+                        code = prod.code,
+                        createdAt = if (prod.createdAt > 0) prod.createdAt else System.currentTimeMillis()
+                    )
+                    productDao.insertProduct(prodEntity)
+                }
+                val allKnownProducts = withContext(Dispatchers.IO) {
+                    try {
+                        productDao.getAllProductsDirect().map {
+                            Product(it.id, it.name, it.price, it.unit, it.category, it.code, it.createdAt)
+                        }
+                    } catch (_: Exception) {
+                        backupProducts
+                    }
+                }
                 for (nota in container.notas) {
                     val itemsJson = try {
                         jsonFormat.encodeToString(nota.items)
                     } catch (e: Exception) {
                         "[]"
+                    }
+                    val resolvedCat = nota.category.trim().ifBlank {
+                        NotaCategoryEngine.resolveNotaCategory(nota.items, allKnownProducts, activeRules)
                     }
                     val entity = NotaEntity(
                         id = nota.id,
@@ -1146,22 +1375,10 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                         paymentMethod = normalizePaymentMethod(nota.paymentMethod),
                         notes = nota.notes,
                         itemsJson = itemsJson,
-                        isPickedUp = nota.isPickedUp
+                        isPickedUp = nota.isPickedUp,
+                        category = resolvedCat
                     )
                     dao.insertNota(entity)
-                }
-                for (prod in container.products) {
-                    val prodId = prod.id.ifBlank { "PROD_${System.currentTimeMillis()}" }
-                    val prodEntity = ProductEntity(
-                        id = prodId,
-                        name = prod.name,
-                        price = prod.price,
-                        unit = prod.unit.ifBlank { "Pcs" },
-                        category = prod.category,
-                        code = prod.code,
-                        createdAt = if (prod.createdAt > 0) prod.createdAt else System.currentTimeMillis()
-                    )
-                    productDao.insertProduct(prodEntity)
                 }
                 for (cust in container.customers) {
                     val custId = cust.id.ifBlank { "CUST_${System.currentTimeMillis()}" }
@@ -1211,7 +1428,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                     paymentMethod = normalizePaymentMethod(entity.paymentMethod),
                     notes = entity.notes,
                     items = items,
-                    isPickedUp = entity.isPickedUp
+                    isPickedUp = entity.isPickedUp,
+                    category = entity.category.trim()
                 )
             }
 
@@ -1240,12 +1458,14 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
+            val currentRules = _categoryRules.value
             val container = BackupContainer(
                 businessProfile = _businessProfile.value,
                 invoiceConfig = _invoiceConfig.value,
                 notas = fullNotasList,
                 products = productList,
-                customers = customerList
+                customers = customerList,
+                categoryRules = currentRules
             )
             val prettyJson = Json { prettyPrint = true; ignoreUnknownKeys = true }.encodeToString(container)
 
@@ -1258,6 +1478,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                     invoiceConfig = _invoiceConfig.value,
                     products = productList,
                     customers = customerList,
+                    categoryRules = currentRules,
                     showToast = false
                 )
             } catch (e: Exception) { }

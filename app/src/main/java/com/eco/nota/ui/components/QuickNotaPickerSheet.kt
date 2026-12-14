@@ -100,6 +100,7 @@ fun QuickNotaPickerSheet(
                     nota.date.lowercase().contains(q) ||
                     nota.total.lowercase().contains(q) ||
                     nota.notes.lowercase().contains(q) ||
+                    nota.resolvedCategory().lowercase().contains(q) ||
                     nota.items.any { it.name.lowercase().contains(q) }
             }
         }

@@ -10,6 +10,7 @@ import com.eco.nota.models.Nota
 import com.eco.nota.models.Product
 import com.eco.nota.models.BusinessProfile
 import com.eco.nota.models.InvoiceConfig
+import com.eco.nota.models.NotaCategoryRule
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -31,7 +32,8 @@ data class BackupContainer(
     val logoBase64: String? = null,
     val qrisBase64: String? = null,
     val products: List<Product> = emptyList(),
-    val customers: List<Customer> = emptyList()
+    val customers: List<Customer> = emptyList(),
+    val categoryRules: List<NotaCategoryRule> = emptyList()
 )
 
 object BackupUtils {
@@ -62,6 +64,7 @@ object BackupUtils {
         invoiceConfig: InvoiceConfig? = null,
         products: List<Product> = emptyList(),
         customers: List<Customer> = emptyList(),
+        categoryRules: List<NotaCategoryRule> = emptyList(),
         showToast: Boolean = false
     ): String? {
         return try {
@@ -80,7 +83,8 @@ object BackupUtils {
                 logoBase64 = logoBase64,
                 qrisBase64 = qrisBase64,
                 products = products,
-                customers = customers
+                customers = customers,
+                categoryRules = categoryRules
             )
             val jsonStr = jsonFormat.encodeToString(container)
 

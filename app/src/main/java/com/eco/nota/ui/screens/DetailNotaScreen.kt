@@ -25,8 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
@@ -94,8 +96,10 @@ import com.eco.nota.models.isPartiallyDone
 import com.eco.nota.models.parsedTotalQty
 import com.eco.nota.models.resolvedDoneQty
 import com.eco.nota.ui.components.NotaChecklistItemRow
+import com.eco.nota.ui.components.NotaTextField
 import com.eco.nota.ui.theme.AccentAmber
 import com.eco.nota.ui.theme.AccentBlue
+import com.eco.nota.ui.theme.AccentCyan
 import com.eco.nota.ui.theme.AccentEmerald
 import com.eco.nota.ui.theme.AccentRose
 import com.eco.nota.ui.theme.NotaTheme
@@ -106,6 +110,7 @@ import com.eco.nota.ui.theme.ProCardSurfaceLight
 import com.eco.nota.ui.theme.TextGray
 import com.eco.nota.ui.theme.TextMuted
 import com.eco.nota.utils.ImageUtils
+import com.eco.nota.utils.NotaCategoryEngine
 import com.eco.nota.utils.ReceiptBitmapGenerator
 import kotlinx.coroutines.launch
 
@@ -115,11 +120,16 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val businessProfile by viewModel.businessProfile.collectAsState()
+    val categoryRules by viewModel.categoryRules.collectAsState()
+    val allNotas by viewModel.notas.collectAsState()
+    val allProducts by viewModel.products.collectAsState()
 
     var isThermalMode by remember { mutableStateOf(true) }
     var showStatusDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var showCategoryDialog by remember { mutableStateOf(false) }
     val isLunas = nota.status.equals("Lunas", ignoreCase = true)
+    val currentCategory = nota.resolvedCategory()
 
     if (showDeleteConfirmDialog) {
         val customerLabel = nota.customerName.ifBlank { "Pelanggan Umum" }
@@ -240,6 +250,82 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
             confirmButton = {
                 TextButton(onClick = { showStatusDialog = false }) {
                     Text("Tutup", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color(0xFF7DE3FF))
+                }
+            },
+            containerColor = ProCardSurface,
+            shape = RoundedCornerShape(18.dp)
+        )
+    }
+
+    if (showCategoryDialog) {
+        val availableCategories = remember(categoryRules, allNotas, allProducts) {
+            NotaCategoryEngine.collectAvailableCategories(categoryRules, allNotas, allProducts)
+        }
+        var customCatText by remember(currentCategory) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showCategoryDialog = false },
+            title = {
+                Text(
+                    "Ubah Kategori Nota",
+                    style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        availableCategories.forEach { cat ->
+                            val isSelected = currentCategory.equals(cat, ignoreCase = true)
+                            val catColor = NotaCategoryEngine.getCategoryAccentColor(cat)
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        viewModel.updateNotaCategory(nota.id, cat)
+                                        showCategoryDialog = false
+                                        Toast.makeText(context, "Kategori nota diubah ke $cat", Toast.LENGTH_SHORT).show()
+                                    },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) catColor.copy(alpha = 0.22f) else ProBackground,
+                                border = BorderStroke(1.dp, if (isSelected) catColor else ProBorder)
+                            ) {
+                                Text(
+                                    text = cat,
+                                    style = NotaTheme.typography.body.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) Color.White else TextGray,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    NotaTextField(
+                        value = customCatText,
+                        onValueChange = { customCatText = it },
+                        placeholder = "Atau ketik kategori baru...",
+                        leadingIcon = Icons.Default.Category
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val trimmed = customCatText.trim()
+                    if (trimmed.isNotEmpty()) {
+                        viewModel.updateNotaCategory(nota.id, trimmed)
+                        Toast.makeText(context, "Kategori nota diubah ke $trimmed", Toast.LENGTH_SHORT).show()
+                    }
+                    showCategoryDialog = false
+                }) {
+                    Text("Simpan", color = AccentEmerald, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCategoryDialog = false }) {
+                    Text("Tutup", color = Color(0xFF7DE3FF), fontWeight = FontWeight.Bold)
                 }
             },
             containerColor = ProCardSurface,
@@ -569,6 +655,67 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                                 text = if (isPickedUp) "Batal" else "Sudah Diambil",
                                 style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
                                 color = if (isPickedUp) TextGray else AccentEmerald,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                // KATEGORI NOTA (EDITABLE)
+                val catAccent = NotaCategoryEngine.getCategoryAccentColor(currentCategory)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("detail_category_card"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+                    border = BorderStroke(1.dp, catAccent.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showCategoryDialog = true }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Category,
+                                contentDescription = "Kategori Nota",
+                                tint = catAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "KATEGORI NOTA",
+                                    style = NotaTheme.typography.label.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.5.sp,
+                                        letterSpacing = 0.4.sp
+                                    ),
+                                    color = TextMuted
+                                )
+                                Text(
+                                    text = currentCategory,
+                                    style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
+                                    color = catAccent
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = catAccent.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, catAccent.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                text = "Ubah",
+                                style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                                color = catAccent,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }

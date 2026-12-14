@@ -91,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eco.nota.models.Nota
+import com.eco.nota.models.NotaCategoryRule
 import com.eco.nota.models.formatQuantityAmount
 import com.eco.nota.models.isFullyDone
 import com.eco.nota.models.isPartiallyDone
@@ -99,6 +100,7 @@ import com.eco.nota.models.resolvedDoneQty
 import com.eco.nota.ui.components.NotaChecklistItemRow
 import com.eco.nota.ui.theme.AccentAmber
 import com.eco.nota.ui.theme.AccentBlue
+import com.eco.nota.ui.theme.AccentCyan
 import com.eco.nota.ui.theme.AccentEmerald
 import com.eco.nota.ui.theme.CardBorderGradient
 import com.eco.nota.ui.theme.NotaTheme
@@ -109,10 +111,19 @@ import com.eco.nota.ui.theme.ProCardSurface
 import com.eco.nota.ui.theme.ProCardSurfaceLight
 import com.eco.nota.ui.theme.TextGray
 import com.eco.nota.ui.theme.TextMuted
+import com.eco.nota.utils.NotaCategoryEngine
+
+private data class CategoryRevenueSummary(
+    val category: String,
+    val count: Int,
+    val omzetLunas: Long,
+    val tagihan: Long
+)
 
 @Composable
 fun HomeScreen(
     notas: List<Nota>,
+    categoryRules: List<NotaCategoryRule> = NotaCategoryEngine.defaultRules(),
     onNotaClick: (Nota) -> Unit,
     onCreateNotaClick: () -> Unit,
     defaultDateFilter: String = "All Time",
@@ -130,6 +141,7 @@ fun HomeScreen(
     var dateOffset by remember { mutableIntStateOf(0) }
     var selectedStatusFilter by remember { mutableStateOf("Semua") }
     var selectedPaymentFilter by remember { mutableStateOf("Semua") }
+    var selectedCategoryFilter by remember { mutableStateOf("Semua") }
     var searchQuery by remember { mutableStateOf("") }
     var expandedChecklistNotaIds by remember { mutableStateOf(setOf<String>()) }
     var isSalesChartExpanded by remember { mutableStateOf(false) }
@@ -229,6 +241,7 @@ fun HomeScreen(
                     append(nota.date).append(' ')
                     append(nota.paymentMethod).append(' ')
                     append(nota.status).append(' ')
+                    append(nota.resolvedCategory()).append(' ')
                     append(if (nota.isPickedUp) "sudah diambil" else "belum diambil")
                 }.lowercase()
                 queryTokens.all { token -> searchableText.contains(token) }
@@ -236,6 +249,10 @@ fun HomeScreen(
 
             matchesDate && matchesSearch
         }
+    }
+
+    val availableCategories = remember(categoryRules, notas) {
+        NotaCategoryEngine.collectAvailableCategories(categoryRules, notas, emptyList())
     }
 
     // Context notas menyesuaikan filter pembayaran bila difilter
@@ -247,24 +264,59 @@ fun HomeScreen(
         }
     }
 
-    val totalOmzet = remember(contextNotas) {
-        contextNotas.filter { it.status.equals("Lunas", ignoreCase = true) }.sumOf { nota ->
+    // Ringkasan omzet per kategori dihitung pada contextNotas agar pengguna bisa membandingkan antar kategori
+    val categoryRevenueStats = remember(contextNotas, availableCategories, selectedCategoryFilter) {
+        val orderMap = availableCategories.mapIndexed { idx, name -> name.lowercase() to idx }.toMap()
+        val grouped = contextNotas.groupBy { it.resolvedCategory() }
+        grouped.entries.map { (catName, list) ->
+            val omzet = list.filter { it.status.equals("Lunas", ignoreCase = true) }
+                .sumOf { it.calculateSubtotal() }
+            val tagihan = list.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }
+                .sumOf { it.calculateSubtotal() }
+            CategoryRevenueSummary(
+                category = catName,
+                count = list.size,
+                omzetLunas = omzet,
+                tagihan = tagihan
+            )
+        }.let { stats ->
+            if (selectedCategoryFilter != "Semua" && stats.none { it.category.equals(selectedCategoryFilter, ignoreCase = true) }) {
+                stats + CategoryRevenueSummary(selectedCategoryFilter, 0, 0L, 0L)
+            } else {
+                stats
+            }
+        }.sortedWith(
+            compareBy<CategoryRevenueSummary> { orderMap[it.category.lowercase()] ?: Int.MAX_VALUE }
+                .thenByDescending { it.omzetLunas }
+        )
+    }
+
+    val categoryContextNotas = remember(contextNotas, selectedCategoryFilter) {
+        if (selectedCategoryFilter == "Semua") {
+            contextNotas
+        } else {
+            contextNotas.filter { it.resolvedCategory().equals(selectedCategoryFilter, ignoreCase = true) }
+        }
+    }
+
+    val totalOmzet = remember(categoryContextNotas) {
+        categoryContextNotas.filter { it.status.equals("Lunas", ignoreCase = true) }.sumOf { nota ->
             nota.calculateSubtotal()
         }
     }
 
-    val totalPiutang = remember(contextNotas) {
-        contextNotas.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }.sumOf { nota ->
+    val totalPiutang = remember(categoryContextNotas) {
+        categoryContextNotas.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }.sumOf { nota ->
             nota.calculateSubtotal()
         }
     }
 
-    val countNotaDibuat = remember(contextNotas) { contextNotas.size }
-    val countSudahDiambil = remember(contextNotas) { contextNotas.count { it.isPickedUp } }
-    val countSudahLunas = remember(contextNotas) { contextNotas.count { it.status.equals("Lunas", ignoreCase = true) } }
+    val countNotaDibuat = remember(categoryContextNotas) { categoryContextNotas.size }
+    val countSudahDiambil = remember(categoryContextNotas) { categoryContextNotas.count { it.isPickedUp } }
+    val countSudahLunas = remember(categoryContextNotas) { categoryContextNotas.count { it.status.equals("Lunas", ignoreCase = true) } }
 
-    val filteredNotas = remember(contextNotas, selectedStatusFilter) {
-        val list = contextNotas.filter { nota ->
+    val filteredNotas = remember(categoryContextNotas, selectedStatusFilter) {
+        val list = categoryContextNotas.filter { nota ->
             when (selectedStatusFilter) {
                 "Lunas" -> nota.status.equals("Lunas", ignoreCase = true)
                 "Tagihan" -> nota.status.equals("Tagihan", ignoreCase = true) || nota.status.equals("Piutang", ignoreCase = true)
@@ -324,7 +376,7 @@ fun HomeScreen(
         }
     }
 
-    val activeFilterBadge = remember(selectedDateFilter, dateOffset, periodLabel, selectedPaymentFilter, queryTokens) {
+    val activeFilterBadge = remember(selectedDateFilter, dateOffset, periodLabel, selectedPaymentFilter, selectedCategoryFilter, queryTokens) {
         if (queryTokens.isNotEmpty()) {
             "Hasil Cari"
         } else {
@@ -349,7 +401,11 @@ fun HomeScreen(
                 }
                 else -> "Semua Waktu"
             }
-            if (selectedPaymentFilter != "Semua") "$base • $selectedPaymentFilter" else base
+            val extras = listOfNotNull(
+                selectedPaymentFilter.takeIf { it != "Semua" },
+                selectedCategoryFilter.takeIf { it != "Semua" }
+            )
+            if (extras.isNotEmpty()) "$base • ${extras.joinToString(" • ")}" else base
         }
     }
 
@@ -584,6 +640,69 @@ fun HomeScreen(
                                 )
                             }
                         }
+
+                        if (categoryRevenueStats.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(top = 8.dp, bottom = 7.dp),
+                                thickness = 0.8.dp,
+                                color = ProBorder.copy(alpha = 0.55f)
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                categoryRevenueStats.forEach { stat ->
+                                    val isCatSelected = selectedCategoryFilter.equals(stat.category, ignoreCase = true)
+                                    val catColor = NotaCategoryEngine.getCategoryAccentColor(stat.category)
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable {
+                                                selectedCategoryFilter = if (isCatSelected) "Semua" else stat.category
+                                            }
+                                            .testTag("summary_category_pill_${stat.category.lowercase().replace(" ", "_")}"),
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (isCatSelected) catColor.copy(alpha = 0.2f) else ProCardSurfaceLight.copy(alpha = 0.72f),
+                                        border = BorderStroke(
+                                            width = if (isCatSelected) 1.3.dp else 1.dp,
+                                            color = if (isCatSelected) catColor else catColor.copy(alpha = 0.28f)
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .background(catColor, CircleShape)
+                                            )
+                                            Text(
+                                                text = "${stat.category} (${stat.count})",
+                                                style = NotaTheme.typography.label.copy(
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = if (isCatSelected) Color.White else TextGray
+                                            )
+                                            Text(
+                                                text = "Rp ${formatCurrency(stat.omzetLunas)}",
+                                                style = NotaTheme.typography.label.copy(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = if (stat.omzetLunas > 0L) Color(0xFF10C48C) else catColor
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -811,6 +930,55 @@ fun HomeScreen(
                                     }
                                     Text(
                                         text = if (tab == "Semua") "Semua Bayar" else tab,
+                                        style = NotaTheme.typography.body.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        color = contentColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Nota Category Filter
+                    val categoryFilters = remember(availableCategories) {
+                        listOf("Semua") + availableCategories
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        categoryFilters.forEach { cat ->
+                            val isSelected = selectedCategoryFilter.equals(cat, ignoreCase = true)
+                            val accent = if (cat == "Semua") AccentCyan else NotaCategoryEngine.getCategoryAccentColor(cat)
+                            val chipBg = if (isSelected) accent.copy(alpha = 0.22f) else ProCardSurfaceLight
+                            val borderColor = if (isSelected) accent else ProBorder
+                            val contentColor = if (isSelected) Color.White else TextGray
+                            Surface(
+                                modifier = Modifier
+                                    .testTag("filter_category_${cat.lowercase().replace(" ", "_")}")
+                                    .clickable { selectedCategoryFilter = cat },
+                                shape = RoundedCornerShape(8.dp),
+                                color = chipBg,
+                                border = BorderStroke(1.dp, borderColor)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    if (cat != "Semua") {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .background(accent, CircleShape)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (cat == "Semua") "Semua Kategori" else cat,
                                         style = NotaTheme.typography.body.copy(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             fontSize = 11.5.sp
@@ -1231,6 +1399,21 @@ fun NotaItemCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val notaCategory = nota.resolvedCategory()
+                            val catColor = NotaCategoryEngine.getCategoryAccentColor(notaCategory)
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = catColor.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, catColor.copy(alpha = 0.35f))
+                            ) {
+                                Text(
+                                    text = notaCategory,
+                                    style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                    color = catColor,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = AccentBlue.copy(alpha = 0.18f)

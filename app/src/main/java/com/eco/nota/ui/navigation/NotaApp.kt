@@ -235,6 +235,7 @@ fun NotaApp(
     val updateBannerDismissed by viewModel.updateBannerDismissed.collectAsState()
     val updateDownloadState by viewModel.updateDownloadState.collectAsState()
     val defaultDateFilter by viewModel.defaultDateFilter.collectAsState()
+    val categoryRules by viewModel.categoryRules.collectAsState()
 
     if (showSplash) {
         SplashScreen(onTimeout = { showSplash = false })
@@ -272,6 +273,7 @@ fun NotaApp(
                 Box(modifier = Modifier.padding(innerPadding)) {
                     HomeScreen(
                         notas = notas,
+                        categoryRules = categoryRules,
                         onNotaClick = { selectedNota = it },
                         onCreateNotaClick = {
                             cachedNotaToEdit = null

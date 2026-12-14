@@ -28,7 +28,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import android.app.DatePickerDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
@@ -80,15 +82,20 @@ import androidx.compose.ui.unit.sp
 import com.eco.nota.models.CustomerSuggestion
 import com.eco.nota.models.NotaItemInput
 import com.eco.nota.ui.components.NotaTextField
+import com.eco.nota.ui.theme.AccentAmber
 import com.eco.nota.ui.theme.AccentBlue
+import com.eco.nota.ui.theme.AccentCyan
 import com.eco.nota.ui.theme.AccentEmerald
 import com.eco.nota.ui.theme.AccentRose
+import com.eco.nota.ui.theme.CardBorderGradient
 import com.eco.nota.ui.theme.NotaTheme
+import com.eco.nota.ui.theme.ProBackground
 import com.eco.nota.ui.theme.ProBorder
 import com.eco.nota.ui.theme.ProCardSurface
 import com.eco.nota.ui.theme.ProCardSurfaceLight
 import com.eco.nota.ui.theme.TextGray
 import com.eco.nota.ui.theme.TextMuted
+import com.eco.nota.utils.NotaCategoryEngine
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
@@ -1337,6 +1344,260 @@ fun ItemsSection(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("+ Tambah Barang Baru", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp), color = Color(0xFF7DE3FF))
             }
+        }
+    }
+}
+
+@Composable
+fun NotaCategorySection(
+    selectedCategory: String,
+    autoDetectedCategory: String,
+    isManualOverride: Boolean,
+    availableCategories: List<String>,
+    onSelectCategory: (String) -> Unit,
+    onResetToAuto: () -> Unit
+) {
+    var showCustomDialog by remember { mutableStateOf(false) }
+    var customInput by remember(selectedCategory) { mutableStateOf("") }
+
+    val chipCategories = remember(availableCategories, selectedCategory) {
+        val list = availableCategories.toMutableList()
+        val currentTrimmed = selectedCategory.trim()
+        if (currentTrimmed.isNotEmpty() && list.none { it.equals(currentTrimmed, ignoreCase = true) }) {
+            list.add(0, currentTrimmed)
+        }
+        list.distinctBy { it.lowercase() }
+    }
+
+    if (showCustomDialog) {
+        AlertDialog(
+            onDismissRequest = { showCustomDialog = false },
+            title = {
+                Text(
+                    "Kategori Nota Kustom",
+                    style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Masukkan nama kategori khusus untuk nota ini:",
+                        style = NotaTheme.typography.label.copy(fontSize = 12.sp),
+                        color = TextGray
+                    )
+                    NotaTextField(
+                        value = customInput,
+                        onValueChange = { customInput = it },
+                        placeholder = "Misal: Grosir, VIP, Tingwe...",
+                        leadingIcon = Icons.Default.Category,
+                        modifier = Modifier.testTag("custom_nota_category_input")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = customInput.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onSelectCategory(trimmed)
+                        }
+                        showCustomDialog = false
+                    },
+                    modifier = Modifier.testTag("custom_nota_category_save")
+                ) {
+                    Text("Pakai", color = AccentEmerald, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomDialog = false }) {
+                    Text("Batal", color = Color(0xFF7DE3FF), fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = ProCardSurface,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("create_nota_category_card"),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+        border = BorderStroke(1.dp, CardBorderGradient)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Category,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        "KATEGORI NOTA",
+                        style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
+                        color = TextMuted
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (isManualOverride) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onResetToAuto() }
+                                .testTag("reset_auto_category_button"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = AccentCyan.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = "Gunakan kategori otomatis",
+                                    tint = AccentCyan,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "Auto ($autoDetectedCategory)",
+                                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                                    color = AccentCyan
+                                )
+                            }
+                        }
+                    }
+
+                    val modeColor = if (isManualOverride) AccentAmber else AccentEmerald
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = modeColor.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, modeColor.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = if (isManualOverride) "Manual" else "Otomatis",
+                            style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                            color = modeColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                chipCategories.forEach { cat ->
+                    val isSelected = selectedCategory.equals(cat, ignoreCase = true)
+                    val accent = NotaCategoryEngine.getCategoryAccentColor(cat)
+                    val chipBg = if (isSelected) accent.copy(alpha = 0.22f) else ProCardSurfaceLight
+                    val chipBorder = if (isSelected) accent else ProBorder
+                    val chipText = if (isSelected) Color.White else TextGray
+                    Surface(
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectCategory(cat) }
+                            .testTag("nota_category_chip_${cat.lowercase().replace(" ", "_")}"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = chipBg,
+                        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, chipBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .background(accent, CircleShape)
+                            )
+                            Text(
+                                text = cat,
+                                style = NotaTheme.typography.body.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 12.5.sp
+                                ),
+                                color = chipText
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            customInput = ""
+                            showCustomDialog = true
+                        }
+                        .testTag("nota_category_custom_button"),
+                    shape = RoundedCornerShape(10.dp),
+                    color = ProBackground,
+                    border = BorderStroke(1.dp, ProBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Kategori kustom",
+                            tint = Color(0xFF7DE3FF),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Kustom",
+                            style = NotaTheme.typography.body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            color = Color(0xFF7DE3FF)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = if (isManualOverride) {
+                    "Kategori diatur manual • Deteksi otomatis barang: $autoDetectedCategory"
+                } else {
+                    "Terdeteksi otomatis dari daftar barang (dapat diketuk untuk ubah)"
+                },
+                style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                color = TextGray
+            )
         }
     }
 }
