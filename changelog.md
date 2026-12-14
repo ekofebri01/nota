@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.5] — Pembaruan Aplikasi (2026-12-14)
+- feat(product): add batch update for products and floating menu panel
+
+---
+
 ## [v1.9.4] — Panel Menu Mengambang, Batch Edit Produk & Kategori Nota (2026-12-14)
 - **Panel Menu Samping Mengambang**: Memindahkan pintasan Notifikasi Pintas, Pelanggan, Produk, dan Pengaturan ke dalam panel menu mengambang yang ringkas menyesuaikan ukuran isi saat mengetuk logo **Nota Kasir PRO** di pojok kiri atas.
 - **Batch Edit Master Produk**: Menambahkan fitur seleksi multi-item untuk mengubah **Kategori** maupun **Satuan** produk secara massal langsung dari layar Master Produk.

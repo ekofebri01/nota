@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.5",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.5)",
+    "description": "feat(product): add batch update for products and floating menu panel."
+  },
+  {
     "version": "1.9.4",
     "icon": "new_releases",
     "title": "Panel Menu Mengambang, Batch Edit Produk & Kategori Nota (v1.9.4)",
