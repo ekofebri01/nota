@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.13",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.13)",
+    "description": "feat(shortcuts): add quick overlay activity and app shortcuts support."
+  },
+  {
     "version": "1.9.12",
     "icon": "star",
     "title": "Panel Melayang Pintasan & Ambil Nota Terkelompok (v1.9.12)",

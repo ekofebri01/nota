@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.13] — Pembaruan Aplikasi (2026-12-15)
+- feat(shortcuts): add quick overlay activity and app shortcuts support
+
+---
+
 ## [v1.9.12] — Panel Melayang Pintasan & Ambil Nota Terkelompok (2026-12-15)
 - **Pintasan Tahan Ikon Aplikasi & Notifikasi Drawer Mandiri**: Menahan ikon aplikasi (**Buat Nota Baru** & **Ambil Nota Cepat**) maupun mengetuk aksi di bar notifikasi kini langsung membuka panel melayang transparan di atas layar aktif tanpa memunculkan halaman utama aplikasi di belakangnya, dilengkapi sinkronisasi pintasan otomatis saat aplikasi dibuka.
 - **Simpan Terjamin Langsung ke Home Screen**: Menyelesaikan penyimpanan nota ke database lokal dan cadangan secara aman terlebih dahulu sebelum langsung menutup panel kembali ke Home Screen.
