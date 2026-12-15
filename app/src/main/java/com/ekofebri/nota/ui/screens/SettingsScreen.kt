@@ -1490,7 +1490,6 @@ fun AboutAppPageContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isChecking by viewModel.isCheckingUpdate.collectAsState()
 
     Column(
         modifier = modifier
@@ -1543,34 +1542,6 @@ fun AboutAppPageContent(
                     color = TextGray,
                     textAlign = TextAlign.Center
                 )
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Button(
-                    onClick = {
-                        viewModel.checkForUpdates(manual = true) { _, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    enabled = !isChecking,
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("about_check_update_button")
-                ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Memeriksa Pembaruan...", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                    } else {
-                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Periksa Pembaruan Sekarang", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                    }
-                }
             }
         }
 

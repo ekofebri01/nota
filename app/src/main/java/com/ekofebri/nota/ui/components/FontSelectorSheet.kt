@@ -80,7 +80,8 @@ import com.ekofebri.nota.utils.FontManager
 fun FontSelectorSheet(
     visible: Boolean,
     viewModel: NotaViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    embeddedInNotebook: Boolean = false
 ) {
     val context = LocalContext.current
     val selectedFontId by viewModel.selectedFontId.collectAsState()
@@ -105,7 +106,7 @@ fun FontSelectorSheet(
         }
     }
 
-    BackHandler(enabled = visible) {
+    BackHandler(enabled = !embeddedInNotebook && visible) {
         onDismiss()
     }
 
@@ -156,80 +157,75 @@ fun FontSelectorSheet(
         FontManager.getFontDisplayName(selectedFontId, downloadedFonts)
     }
 
-    FloatingWindowOverlay(
-        visible = visible,
-        onDismiss = onDismiss,
-        maxWidth = 580.dp,
-        heightFraction = 0.90f,
-        fillMaxHeight = true,
-        windowTestTag = "font_selector_floating_window"
-    ) {
+    val sheetContent: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            if (!embeddedInNotebook) {
+                // Header
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AccentBlue.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f)),
-                        modifier = Modifier.size(40.dp)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.TextFields,
-                                contentDescription = null,
-                                tint = Color(0xFF7DE3FF),
-                                modifier = Modifier.size(20.dp)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = AccentBlue.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f)),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.TextFields,
+                                    contentDescription = null,
+                                    tint = Color(0xFF7DE3FF),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = "Gaya Font Aplikasi",
+                                style = NotaTheme.typography.heading.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Aktif: $activeFontName",
+                                style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                                color = AccentEmerald,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = "Gaya Font Aplikasi",
-                            style = NotaTheme.typography.heading.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Aktif: $activeFontName",
-                            style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
-                            color = AccentEmerald,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("font_selector_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = Color.White
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("font_selector_close_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup",
-                        tint = Color.White
-                    )
-                }
+                HorizontalDivider(color = ProBorder.copy(alpha = 0.6f))
             }
-
-            HorizontalDivider(color = ProBorder.copy(alpha = 0.6f))
 
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(if (embeddedInNotebook) 12.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Live Preview Banner
@@ -587,6 +583,23 @@ fun FontSelectorSheet(
                     )
                 }
             }
+        }
+    }
+
+    if (embeddedInNotebook) {
+        if (visible) {
+            sheetContent()
+        }
+    } else {
+        FloatingWindowOverlay(
+            visible = visible,
+            onDismiss = onDismiss,
+            maxWidth = 580.dp,
+            heightFraction = 0.90f,
+            fillMaxHeight = true,
+            windowTestTag = "font_selector_floating_window"
+        ) {
+            sheetContent()
         }
     }
 }

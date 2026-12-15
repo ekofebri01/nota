@@ -74,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.models.Product
 import com.ekofebri.nota.ui.components.FloatingWindowOverlay
@@ -104,7 +106,8 @@ fun ProductMasterScreen(
     visible: Boolean = true,
     viewModel: NotaViewModel,
     onDismiss: () -> Unit,
-    onSelectProduct: ((Product) -> Unit)? = null
+    onSelectProduct: ((Product) -> Unit)? = null,
+    embeddedInNotebook: Boolean = false
 ) {
     val context = LocalContext.current
     val products by viewModel.products.collectAsState()
@@ -123,7 +126,7 @@ fun ProductMasterScreen(
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var showBatchUnitDialog by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = visible && !showAddDialog && productToEdit == null && productToDelete == null) {
+    BackHandler(enabled = !embeddedInNotebook && visible && !showAddDialog && productToEdit == null && productToDelete == null) {
         onDismiss()
     }
 
@@ -143,17 +146,90 @@ fun ProductMasterScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        FloatingWindowOverlay(
-            visible = visible,
-            onDismiss = onDismiss,
-            maxWidth = 580.dp,
-            heightFraction = 0.90f,
-            fillMaxHeight = true,
-            windowTestTag = "product_master_floating_window"
-        ) {
+    val bodyContent: @Composable () -> Unit = {
             Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
+                if (embeddedInNotebook) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${products.size} produk tersimpan",
+                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                            color = TextMuted
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (products.isNotEmpty() && onSelectProduct == null) {
+                                Surface(
+                                    modifier = Modifier.clickable {
+                                        isBatchSelecting = !isBatchSelecting
+                                        if (!isBatchSelecting) selectedProductIds.clear()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isBatchSelecting) AccentBlue else AccentBlue.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Category,
+                                            contentDescription = null,
+                                            tint = if (isBatchSelecting) Color.White else Color(0xFF7DE3FF),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = if (isBatchSelecting) "Selesai" else "Batch",
+                                            style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                                            color = if (isBatchSelecting) Color.White else Color(0xFF7DE3FF)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (notas.isNotEmpty() && onSelectProduct == null) {
+                                Surface(
+                                    modifier = Modifier.clickable(enabled = !isImporting) {
+                                        isImporting = true
+                                        viewModel.importProductsFromNotas { importedCount ->
+                                            isImporting = false
+                                            if (importedCount > 0) {
+                                                Toast.makeText(context, "Berhasil mengimpor $importedCount barang dari riwayat nota!", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(context, "Semua barang dari nota sudah ada di database produk.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AccentBlue.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (isImporting) {
+                                            CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp, color = Color(0xFF7DE3FF))
+                                        } else {
+                                            Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF7DE3FF), modifier = Modifier.size(13.dp))
+                                        }
+                                        Text("Impor", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp), color = Color(0xFF7DE3FF))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
                 // Floating Window Top Header
                 Row(
                     modifier = Modifier
@@ -281,6 +357,7 @@ fun ProductMasterScreen(
                 }
 
                 HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+                }
 
                 Column(
                     modifier = Modifier
@@ -554,6 +631,24 @@ fun ProductMasterScreen(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (embeddedInNotebook) {
+            if (visible) {
+                bodyContent()
+            }
+        } else {
+            FloatingWindowOverlay(
+                visible = visible,
+                onDismiss = onDismiss,
+                maxWidth = 580.dp,
+                heightFraction = 0.90f,
+                fillMaxHeight = true,
+                windowTestTag = "product_master_floating_window"
+            ) {
+                bodyContent()
+            }
+        }
+
     // Batch Category Edit Dialog
     BatchCategoryEditDialog(
         visible = showBatchCategoryDialog,
@@ -592,6 +687,7 @@ fun ProductMasterScreen(
         visible = visible && (showAddDialog || productToEdit != null),
         initialProduct = productToEdit,
         existingCategories = categories.drop(1), // buang "Semua"
+        useDialogWindow = embeddedInNotebook,
         onDismiss = {
             showAddDialog = false
             productToEdit = null
@@ -1002,6 +1098,7 @@ fun ProductFormDialog(
     visible: Boolean = true,
     initialProduct: Product? = null,
     existingCategories: List<String> = emptyList(),
+    useDialogWindow: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (Product) -> Unit
 ) {
@@ -1020,6 +1117,35 @@ fun ProductFormDialog(
         sessionState.count++
     }
     sessionState.wasVisible = visible
+
+    if (useDialogWindow) {
+        if (visible) {
+            Dialog(
+                onDismissRequest = onDismiss,
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            ) {
+                FloatingWindowOverlay(
+                    visible = true,
+                    onDismiss = onDismiss,
+                    maxWidth = 540.dp,
+                    heightFraction = 0.88f,
+                    fillMaxHeight = false,
+                    dismissOnClickOutside = false,
+                    windowTestTag = "product_form_floating_window"
+                ) {
+                    key(sessionState.count, cachedProduct?.id) {
+                        ProductFormBody(
+                            initialProduct = cachedProduct,
+                            existingCategories = existingCategories,
+                            onDismiss = onDismiss,
+                            onSave = onSave
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     BackHandler(enabled = visible) {
         onDismiss()

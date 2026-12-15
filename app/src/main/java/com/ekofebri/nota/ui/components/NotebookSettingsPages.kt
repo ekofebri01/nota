@@ -1,10 +1,6 @@
 package com.ekofebri.nota.ui.components
 
-import android.Manifest
-import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,10 +67,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.ekofebri.nota.models.BusinessProfile
 import com.ekofebri.nota.models.NotaViewModel
-import com.ekofebri.nota.service.NotificationActionService
 import com.ekofebri.nota.ui.screens.AboutAppPageContent
 import com.ekofebri.nota.ui.screens.BackupRestorePageContent
 import com.ekofebri.nota.ui.screens.BusinessProfilePageContent
+import com.ekofebri.nota.ui.screens.CustomerMasterScreen
+import com.ekofebri.nota.ui.screens.ProductMasterScreen
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentCyan
@@ -92,13 +89,12 @@ import com.ekofebri.nota.ui.theme.TextMuted
 import com.ekofebri.nota.utils.FontManager
 
 /**
- * Header halaman notebook untuk Halaman 2 ke atas dengan tombol Kembali yang jelas,
- * judul halaman, nomor halaman, dan tombol tutup.
+ * Header bersih untuk setiap sub-lembar notebook tanpa label nomor halaman,
+ * dilengkapi tombol Kembali, judul lembar, dan tombol tutup.
  */
 @Composable
 fun NotebookPageHeader(
     title: String,
-    pageLabel: String,
     onBack: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -131,7 +127,7 @@ fun NotebookPageHeader(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali ke halaman sebelumnya",
+                            contentDescription = "Kembali",
                             tint = AccentCyanSoft,
                             modifier = Modifier.size(16.dp)
                         )
@@ -147,44 +143,22 @@ fun NotebookPageHeader(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("notebook_close_button")
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = ProCardSurfaceLight,
-                    border = BorderStroke(1.dp, ProBorder)
-                ) {
-                    Text(
-                        text = pageLabel,
-                        style = NotaTheme.typography.label.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.4.sp
-                        ),
-                        color = TextGray,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("notebook_close_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup buku menu",
-                        tint = TextGray,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Tutup buku menu",
+                    tint = TextGray,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
-        // Sub-header Judul Halaman di atas garis catatan
+        // Judul lembar di atas garis catatan
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -208,7 +182,7 @@ fun NotebookPageHeader(
 }
 
 /**
- * HALAMAN 1: Menu Utama / Daftar Isi Buku Catatan Spiral.
+ * Menu Utama Buku Catatan Spiral (bebas duplikasi, tanpa label nomor halaman).
  */
 @Composable
 fun NotebookMainMenuPage(
@@ -307,37 +281,18 @@ fun NotebookMainMenuPage(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "DAFTAR MENU",
-                    style = NotaTheme.typography.label.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.1.sp
-                    ),
-                    color = TextMuted
-                )
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = ProCardSurfaceLight,
-                    border = BorderStroke(1.dp, ProBorder)
-                ) {
-                    Text(
-                        text = "Hal. 1",
-                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                        color = TextGray,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
+            Text(
+                text = "DAFTAR MENU",
+                style = NotaTheme.typography.label.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp
+                ),
+                color = TextMuted,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
 
-            // 1. Notifikasi Pintas
+            // 1. Notifikasi Pintas (satu-satunya lokasi)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -404,7 +359,7 @@ fun NotebookMainMenuPage(
                 }
             }
 
-            // 2. Database Pelanggan
+            // 2. Database Pelanggan (satu-satunya lokasi, 3D balik halaman notebook)
             NotebookNavRowCard(
                 icon = Icons.Default.People,
                 accentColor = AccentCyan,
@@ -414,7 +369,7 @@ fun NotebookMainMenuPage(
                 testTag = "drawer_customers_item"
             )
 
-            // 3. Master Produk & Harga
+            // 3. Master Produk & Harga (satu-satunya lokasi, 3D balik halaman notebook)
             NotebookNavRowCard(
                 icon = Icons.Default.Inventory2,
                 accentColor = AccentPurple,
@@ -426,45 +381,79 @@ fun NotebookMainMenuPage(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // 4. Pengaturan Aplikasi (Membalik halaman 3D ke Hal. 2!)
+            // 4. Pengaturan Aplikasi (3D balik halaman notebook)
             NotebookNavRowCard(
                 icon = Icons.Default.Settings,
                 accentColor = AccentBlue,
                 title = "Pengaturan Aplikasi",
-                subtitle = "Profil toko, QRIS, cadangan & tema",
-                trailingBadge = "Hal. 2",
+                subtitle = "Profil toko, aturan kategori, cadangan & tema",
                 highlighted = true,
                 onClick = onSettingsClicked,
                 testTag = "drawer_settings_item"
-            )
-        }
-
-        // Catatan kaki notebook
-        HorizontalDivider(color = ProBorder.copy(alpha = 0.5f))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Ketuk Pengaturan untuk membalik halaman",
-                style = NotaTheme.typography.label.copy(fontSize = 10.5.sp),
-                color = TextMuted
             )
         }
     }
 }
 
 /**
- * HALAMAN 2: Indeks Pengaturan Aplikasi.
- * Memilih salah satu menu membalik halaman secara 3D ke halaman detailnya.
+ * Lembar Database Pelanggan langsung di dalam notebook (efek 3D balik halaman).
+ */
+@Composable
+fun NotebookCustomersPage(
+    viewModel: NotaViewModel,
+    onBack: () -> Unit,
+    onClose: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        NotebookPageHeader(
+            title = NotebookPage.CUSTOMERS.title,
+            onBack = onBack,
+            onClose = onClose
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            CustomerMasterScreen(
+                visible = true,
+                viewModel = viewModel,
+                onDismiss = onBack,
+                embeddedInNotebook = true
+            )
+        }
+    }
+}
+
+/**
+ * Lembar Master Produk & Harga langsung di dalam notebook (efek 3D balik halaman).
+ */
+@Composable
+fun NotebookProductsPage(
+    viewModel: NotaViewModel,
+    onBack: () -> Unit,
+    onClose: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        NotebookPageHeader(
+            title = NotebookPage.PRODUCTS.title,
+            onBack = onBack,
+            onClose = onClose
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            ProductMasterScreen(
+                visible = true,
+                viewModel = viewModel,
+                onDismiss = onBack,
+                embeddedInNotebook = true
+            )
+        }
+    }
+}
+
+/**
+ * Indeks Pengaturan Aplikasi (bebas duplikasi — Kategori Nota & Aturan langsung di sini).
  */
 @Composable
 fun NotebookSettingsIndexPage(
     viewModel: NotaViewModel,
     businessProfile: BusinessProfile,
-    quickNotificationEnabled: Boolean,
     hasUpdate: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
@@ -480,8 +469,7 @@ fun NotebookSettingsIndexPage(
 
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
-            title = "Pengaturan Aplikasi",
-            pageLabel = NotebookPage.SETTINGS_INDEX.pageLabel,
+            title = NotebookPage.SETTINGS_INDEX.title,
             onBack = onBack,
             onClose = onClose
         )
@@ -494,7 +482,7 @@ fun NotebookSettingsIndexPage(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Kartu Hero Profil Bisnis -> 3D flip ke halaman Profil Bisnis
+            // Kartu Profil Bisnis -> 3D balik ke lembar Profil Bisnis
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -574,7 +562,7 @@ fun NotebookSettingsIndexPage(
             }
 
             Text(
-                text = "KATEGORI PENGATURAN",
+                text = "PENGATURAN",
                 style = NotaTheme.typography.label.copy(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -584,13 +572,14 @@ fun NotebookSettingsIndexPage(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
 
+            // Kategori Nota & Aturan Otomatis langsung di halaman Pengaturan (efek 3D balik halaman)
             NotebookNavRowCard(
-                icon = Icons.Default.Inventory2,
+                icon = Icons.Default.Category,
                 accentColor = AccentCyan,
-                title = "Database & Katalog",
-                subtitle = "Produk, pelanggan & ${categoryRules.size} aturan",
-                onClick = { onOpenPage(NotebookPage.DATABASE_CATALOG) },
-                testTag = "notebook_settings_database_catalog"
+                title = "Kategori Nota & Aturan",
+                subtitle = "${categoryRules.size} aturan aktif • Kata kunci otomatis",
+                onClick = { onOpenPage(NotebookPage.CATEGORY_RULES) },
+                testTag = "notebook_settings_category_rules"
             )
 
             NotebookNavRowCard(
@@ -615,7 +604,7 @@ fun NotebookSettingsIndexPage(
                 icon = Icons.Default.Settings,
                 accentColor = AccentBlue,
                 title = "Perangkat & Aplikasi",
-                subtitle = "Notif ${if (quickNotificationEnabled) "Aktif" else "Nonaktif"} • v${viewModel.currentAppVersion}",
+                subtitle = "Printer thermal, pembaruan & info v${viewModel.currentAppVersion}",
                 trailingBadge = if (hasUpdate) "Update" else null,
                 onClick = { onOpenPage(NotebookPage.DEVICE_APP) },
                 testTag = "notebook_settings_device_app"
@@ -644,7 +633,7 @@ fun NotebookSettingsIndexPage(
 }
 
 /**
- * HALAMAN 3A: Profil Bisnis di dalam halaman notebook.
+ * Lembar Profil Bisnis di dalam notebook.
  */
 @Composable
 fun NotebookBusinessProfilePage(
@@ -655,7 +644,6 @@ fun NotebookBusinessProfilePage(
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
             title = NotebookPage.BUSINESS_PROFILE.title,
-            pageLabel = NotebookPage.BUSINESS_PROFILE.pageLabel,
             onBack = onBack,
             onClose = onClose
         )
@@ -670,65 +658,33 @@ fun NotebookBusinessProfilePage(
 }
 
 /**
- * HALAMAN 3B: Database & Katalog di dalam halaman notebook.
+ * Lembar Kategori Nota & Aturan Otomatis di dalam notebook (efek 3D balik halaman).
  */
 @Composable
-fun NotebookDatabaseCatalogPage(
+fun NotebookCategoryRulesPage(
     viewModel: NotaViewModel,
     onBack: () -> Unit,
-    onClose: () -> Unit,
-    onOpenProducts: () -> Unit,
-    onOpenCustomers: () -> Unit,
-    onOpenCategoryRules: () -> Unit
+    onClose: () -> Unit
 ) {
-    val categoryRules by viewModel.categoryRules.collectAsState()
-
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
-            title = NotebookPage.DATABASE_CATALOG.title,
-            pageLabel = NotebookPage.DATABASE_CATALOG.pageLabel,
+            title = NotebookPage.CATEGORY_RULES.title,
             onBack = onBack,
             onClose = onClose
         )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            NotebookNavRowCard(
-                icon = Icons.Default.Inventory2,
-                accentColor = AccentCyan,
-                title = "Database & Master Produk",
-                subtitle = "Daftar barang, kategori, SKU & harga standar",
-                onClick = onOpenProducts,
-                testTag = "notebook_catalog_products"
-            )
-            NotebookNavRowCard(
-                icon = Icons.Default.People,
-                accentColor = AccentBlue,
-                title = "Database Kontak Pelanggan",
-                subtitle = "Kelola kontak, nomor HP & alamat tersimpan",
-                onClick = onOpenCustomers,
-                testTag = "notebook_catalog_customers"
-            )
-            NotebookNavRowCard(
-                icon = Icons.Default.Category,
-                accentColor = AccentPurple,
-                title = "Kategori Nota & Aturan Otomatis",
-                subtitle = "${categoryRules.size} aturan aktif • Kata kunci & terapkan nota lama",
-                onClick = onOpenCategoryRules,
-                testTag = "notebook_catalog_category_rules"
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            CategoryRulesSheet(
+                visible = true,
+                viewModel = viewModel,
+                onDismiss = onBack,
+                embeddedInNotebook = true
             )
         }
     }
 }
 
 /**
- * HALAMAN 3C: Tampilan & Gaya di dalam halaman notebook.
+ * Lembar Tampilan & Gaya di dalam notebook.
  */
 @Composable
 fun NotebookDisplayStylePage(
@@ -749,7 +705,6 @@ fun NotebookDisplayStylePage(
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
             title = NotebookPage.DISPLAY_STYLE.title,
-            pageLabel = NotebookPage.DISPLAY_STYLE.pageLabel,
             onBack = onBack,
             onClose = onClose
         )
@@ -862,7 +817,33 @@ fun NotebookDisplayStylePage(
 }
 
 /**
- * HALAMAN 3D: Data & Cadangan di dalam halaman notebook.
+ * Lembar Gaya Font Aplikasi langsung di dalam notebook (efek 3D balik halaman).
+ */
+@Composable
+fun NotebookFontSelectorPage(
+    viewModel: NotaViewModel,
+    onBack: () -> Unit,
+    onClose: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        NotebookPageHeader(
+            title = NotebookPage.FONT_SELECTOR.title,
+            onBack = onBack,
+            onClose = onClose
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            FontSelectorSheet(
+                visible = true,
+                viewModel = viewModel,
+                onDismiss = onBack,
+                embeddedInNotebook = true
+            )
+        }
+    }
+}
+
+/**
+ * Lembar Data & Cadangan di dalam notebook.
  */
 @Composable
 fun NotebookBackupRestorePage(
@@ -873,7 +854,6 @@ fun NotebookBackupRestorePage(
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
             title = NotebookPage.DATA_BACKUP.title,
-            pageLabel = NotebookPage.DATA_BACKUP.pageLabel,
             onBack = onBack,
             onClose = onClose
         )
@@ -887,7 +867,7 @@ fun NotebookBackupRestorePage(
 }
 
 /**
- * HALAMAN 3E: Perangkat & Aplikasi di dalam halaman notebook.
+ * Lembar Perangkat & Aplikasi di dalam notebook (tanpa duplikasi Notifikasi Pintas).
  */
 @Composable
 fun NotebookDeviceAppPage(
@@ -897,40 +877,12 @@ fun NotebookDeviceAppPage(
     onOpenAbout: () -> Unit
 ) {
     val context = LocalContext.current
-    val quickNotifEnabled by viewModel.quickNotificationEnabled.collectAsState()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
     val updateInfo by viewModel.updateInfo.collectAsState()
-
-    val quickNotifPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            viewModel.setQuickNotificationEnabled(true)
-            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
-        } else {
-            viewModel.setQuickNotificationEnabled(false)
-            Toast.makeText(context, "Izin notifikasi diperlukan untuk Notifikasi Pintas", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    val toggleQuickNotif: (Boolean) -> Unit = { enable ->
-        if (!enable) {
-            viewModel.setQuickNotificationEnabled(false)
-            Toast.makeText(context, "Notifikasi Pintas dimatikan", Toast.LENGTH_SHORT).show()
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !NotificationActionService.hasNotificationPermission(context)
-        ) {
-            quickNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            viewModel.setQuickNotificationEnabled(true)
-            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
             title = NotebookPage.DEVICE_APP.title,
-            pageLabel = NotebookPage.DEVICE_APP.pageLabel,
             onBack = onBack,
             onClose = onClose
         )
@@ -943,65 +895,6 @@ fun NotebookDeviceAppPage(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { toggleQuickNotif(!quickNotifEnabled) }
-                    .testTag("notebook_device_quick_notif"),
-                shape = RoundedCornerShape(14.dp),
-                color = ProCardSurface,
-                border = BorderStroke(
-                    1.dp,
-                    if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.55f) else ProBorder
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.18f) else AccentBlue.copy(alpha = 0.15f),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (quickNotifEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                contentDescription = "Notifikasi Pintas",
-                                tint = if (quickNotifEnabled) AccentEmerald else AccentCyanSoft,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Notifikasi Pintas",
-                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                            color = Color.White
-                        )
-                        Text(
-                            text = if (quickNotifEnabled) "Aktif • Pintasan cepat di bar status" else "Pintasan cepat nota di bar notifikasi",
-                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
-                            color = if (quickNotifEnabled) AccentEmerald else TextGray
-                        )
-                    }
-                    Switch(
-                        checked = quickNotifEnabled,
-                        onCheckedChange = toggleQuickNotif,
-                        modifier = Modifier.testTag("notebook_device_quick_notif_switch"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = AccentEmerald,
-                            uncheckedThumbColor = TextGray,
-                            uncheckedTrackColor = ProBackground,
-                            uncheckedBorderColor = ProBorder
-                        )
-                    )
-                }
-            }
-
             NotebookNavRowCard(
                 icon = Icons.Default.Bluetooth,
                 accentColor = AccentCyan,
@@ -1013,6 +906,7 @@ fun NotebookDeviceAppPage(
                 testTag = "notebook_device_printer"
             )
 
+            // Satu-satunya lokasi tombol cek pembaruan aplikasi
             NotebookNavRowCard(
                 icon = Icons.Default.SystemUpdate,
                 accentColor = AccentEmerald,
@@ -1036,7 +930,6 @@ fun NotebookDeviceAppPage(
                 accentColor = AccentBlue,
                 title = "Tentang & Catatan Pembaruan",
                 subtitle = "Versi ${viewModel.currentAppVersion} Pro • What's New",
-                trailingBadge = "Hal. 4",
                 onClick = onOpenAbout,
                 testTag = "notebook_device_about"
             )
@@ -1045,7 +938,7 @@ fun NotebookDeviceAppPage(
 }
 
 /**
- * HALAMAN 4: Tentang Aplikasi & Catatan Pembaruan di dalam halaman notebook.
+ * Lembar Tentang Aplikasi & Catatan Pembaruan di dalam notebook.
  */
 @Composable
 fun NotebookAboutPage(
@@ -1056,7 +949,6 @@ fun NotebookAboutPage(
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
             title = NotebookPage.ABOUT_APP.title,
-            pageLabel = NotebookPage.ABOUT_APP.pageLabel,
             onBack = onBack,
             onClose = onClose
         )
@@ -1141,16 +1033,13 @@ private fun NotebookNavRowCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (trailingBadge == "Update" || trailingBadge == "Baru") AccentAmber.copy(alpha = 0.2f) else AccentBlue.copy(alpha = 0.2f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (trailingBadge == "Update" || trailingBadge == "Baru") AccentAmber.copy(alpha = 0.55f) else AccentBlue.copy(alpha = 0.45f)
-                    )
+                    color = AccentAmber.copy(alpha = 0.2f),
+                    border = BorderStroke(1.dp, AccentAmber.copy(alpha = 0.55f))
                 ) {
                     Text(
                         text = trailingBadge,
                         style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                        color = if (trailingBadge == "Update" || trailingBadge == "Baru") AccentAmber else AccentCyanSoft,
+                        color = AccentAmber,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }

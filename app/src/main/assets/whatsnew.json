@@ -1,9 +1,9 @@
 [
   {
     "version": "1.9.11",
-    "icon": "new_releases",
-    "title": "Pembaruan Aplikasi (v1.9.11)",
-    "description": "refactor(ui): replace mechanical drawer with spiral notebook drawer."
+    "icon": "star",
+    "title": "Panel Geser Dark Spiral Notebook & 3D Balik Halaman (v1.9.11)",
+    "description": "Panel menu samping kini tampil bergaya Dark Spiral Notebook dengan ring spiral kiri, efek 3D membalik halaman kertas ke kiri untuk seluruh menu pengaturan, serta tombol Kembali di setiap halaman."
   },
   {
     "version": "1.9.10",

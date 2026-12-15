@@ -58,18 +58,21 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Halaman-halaman di dalam Dark Spiral Notebook.
- * Setiap perpindahan halaman menggunakan efek 3D membalik halaman kertas bertumpu pada spiral kiri.
+ * Seluruh lembar menu di dalam Dark Spiral Notebook.
+ * Setiap perpindahan lembar menggunakan efek 3D membalik halaman kertas bertumpu pada spiral kiri.
  */
-enum class NotebookPage(val title: String, val pageLabel: String) {
-    MAIN_MENU("Daftar Isi", "Hal. 1"),
-    SETTINGS_INDEX("Pengaturan", "Hal. 2"),
-    BUSINESS_PROFILE("Profil Bisnis", "Hal. 3"),
-    DATABASE_CATALOG("Database & Katalog", "Hal. 3"),
-    DISPLAY_STYLE("Tampilan & Gaya", "Hal. 3"),
-    DATA_BACKUP("Data & Cadangan", "Hal. 3"),
-    DEVICE_APP("Perangkat & Aplikasi", "Hal. 3"),
-    ABOUT_APP("Tentang Aplikasi", "Hal. 4")
+enum class NotebookPage(val title: String) {
+    MAIN_MENU("Daftar Menu"),
+    CUSTOMERS("Database Pelanggan"),
+    PRODUCTS("Master Produk & Harga"),
+    SETTINGS_INDEX("Pengaturan Aplikasi"),
+    BUSINESS_PROFILE("Profil Bisnis"),
+    CATEGORY_RULES("Kategori Nota & Aturan"),
+    DISPLAY_STYLE("Tampilan & Gaya"),
+    FONT_SELECTOR("Gaya Font Aplikasi"),
+    DATA_BACKUP("Data & Cadangan"),
+    DEVICE_APP("Perangkat & Aplikasi"),
+    ABOUT_APP("Tentang Aplikasi")
 }
 
 private val NotebookPaperTop = Color(0xFF0E162B)
@@ -87,10 +90,7 @@ fun SpiralNotebookDrawer(
     viewModel: NotaViewModel,
     businessProfile: BusinessProfile,
     quickNotificationEnabled: Boolean,
-    onQuickNotificationToggle: () -> Unit,
-    onOpenProducts: () -> Unit,
-    onOpenCustomers: () -> Unit,
-    hasBlockingOverlay: Boolean = false
+    onQuickNotificationToggle: () -> Unit
 ) {
     val transitionState = remember { MutableTransitionState(false) }
     transitionState.targetState = visible
@@ -103,19 +103,13 @@ fun SpiralNotebookDrawer(
     val flipProgress = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
-    // Overlay sheets triggered from settings pages inside the notebook
-    var showFontPicker by remember { mutableStateOf(false) }
-    var showCategoryRules by remember { mutableStateOf(false) }
-
-    // Reset stack & sheets cleanly once drawer completely closes
+    // Reset stack cleanly once drawer completely closes
     LaunchedEffect(visible, transitionState.isIdle) {
         if (!visible && transitionState.isIdle && !transitionState.currentState) {
             pageStack = listOf(NotebookPage.MAIN_MENU)
             flippingFrom = null
             flippingTo = null
             flipProgress.snapTo(0f)
-            showFontPicker = false
-            showCategoryRules = false
         }
     }
 
@@ -172,7 +166,7 @@ fun SpiralNotebookDrawer(
         }
     }
 
-    BackHandler(enabled = visible && !hasBlockingOverlay && !showFontPicker && !showCategoryRules) {
+    BackHandler(enabled = visible) {
         if (pageStack.size > 1) {
             flipBack()
         } else {
@@ -207,8 +201,8 @@ fun SpiralNotebookDrawer(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxW = maxWidth
         val maxH = maxHeight
-        val notebookWidth = (maxW * 0.88f).coerceIn(300.dp, 424.dp)
-        val notebookHeight = (maxH - 80.dp).coerceIn(480.dp, 720.dp)
+        val notebookWidth = (maxW * 0.90f).coerceIn(308.dp, 440.dp)
+        val notebookHeight = (maxH - 72.dp).coerceIn(480.dp, 740.dp)
         val travelPx = with(density) { (notebookWidth + 32.dp).toPx() }
 
         // Scrim backdrop
@@ -230,7 +224,7 @@ fun SpiralNotebookDrawer(
                 .align(Alignment.CenterStart)
                 .systemBarsPadding()
                 .imePadding()
-                .padding(start = 10.dp, top = 12.dp, bottom = 12.dp, end = 12.dp)
+                .padding(start = 8.dp, top = 10.dp, bottom = 10.dp, end = 10.dp)
                 .offset { IntOffset((-travelPx * (1f - slideProgress)).roundToInt(), 0) }
                 .graphicsLayer {
                     alpha = (slideProgress * 1.25f).coerceIn(0f, 1f)
@@ -291,15 +285,24 @@ fun SpiralNotebookDrawer(
                             currentVersion = currentVersion,
                             quickNotificationEnabled = quickNotificationEnabled,
                             onQuickNotificationToggle = onQuickNotificationToggle,
-                            onCustomersClicked = onOpenCustomers,
-                            onProductsClicked = onOpenProducts,
+                            onCustomersClicked = { flipToPage(NotebookPage.CUSTOMERS) },
+                            onProductsClicked = { flipToPage(NotebookPage.PRODUCTS) },
                             onSettingsClicked = { flipToPage(NotebookPage.SETTINGS_INDEX) },
+                            onClose = onDismiss
+                        )
+                        NotebookPage.CUSTOMERS -> NotebookCustomersPage(
+                            viewModel = viewModel,
+                            onBack = { flipBack() },
+                            onClose = onDismiss
+                        )
+                        NotebookPage.PRODUCTS -> NotebookProductsPage(
+                            viewModel = viewModel,
+                            onBack = { flipBack() },
                             onClose = onDismiss
                         )
                         NotebookPage.SETTINGS_INDEX -> NotebookSettingsIndexPage(
                             viewModel = viewModel,
                             businessProfile = businessProfile,
-                            quickNotificationEnabled = quickNotificationEnabled,
                             hasUpdate = updateInfo?.hasUpdate == true,
                             onBack = { flipBack() },
                             onClose = onDismiss,
@@ -310,19 +313,21 @@ fun SpiralNotebookDrawer(
                             onBack = { flipBack() },
                             onClose = onDismiss
                         )
-                        NotebookPage.DATABASE_CATALOG -> NotebookDatabaseCatalogPage(
+                        NotebookPage.CATEGORY_RULES -> NotebookCategoryRulesPage(
                             viewModel = viewModel,
                             onBack = { flipBack() },
-                            onClose = onDismiss,
-                            onOpenProducts = onOpenProducts,
-                            onOpenCustomers = onOpenCustomers,
-                            onOpenCategoryRules = { showCategoryRules = true }
+                            onClose = onDismiss
                         )
                         NotebookPage.DISPLAY_STYLE -> NotebookDisplayStylePage(
                             viewModel = viewModel,
                             onBack = { flipBack() },
                             onClose = onDismiss,
-                            onOpenFontPicker = { showFontPicker = true }
+                            onOpenFontPicker = { flipToPage(NotebookPage.FONT_SELECTOR) }
+                        )
+                        NotebookPage.FONT_SELECTOR -> NotebookFontSelectorPage(
+                            viewModel = viewModel,
+                            onBack = { flipBack() },
+                            onClose = onDismiss
                         )
                         NotebookPage.DATA_BACKUP -> NotebookBackupRestorePage(
                             viewModel = viewModel,
@@ -393,7 +398,6 @@ fun SpiralNotebookDrawer(
                                 }
                                 .drawWithContent {
                                     drawContent()
-                                    // Dynamic lighting sheen & shadow as the paper curls away
                                     drawRect(
                                         brush = Brush.horizontalGradient(
                                             colors = listOf(
@@ -408,7 +412,7 @@ fun SpiralNotebookDrawer(
                             RenderPageContent(activeFrom)
                         }
                     } else {
-                        // Backward flip (Kembali): OLD current page stays underneath while PREVIOUS page turns back from left (-108° -> 0°)
+                        // Backward flip (Kembali): current page stays underneath while previous page turns back from left (-108° -> 0°)
                         val underShadowAlpha = (0.58f * progress).coerceIn(0f, 0.58f)
                         DarkNotebookPageSheet(
                             shape = pageRightShape,
@@ -489,19 +493,6 @@ fun SpiralNotebookDrawer(
                     .padding(top = 6.dp, bottom = 10.dp)
             )
         }
-
-        // Sub-sheets launched from settings pages inside the notebook
-        FontSelectorSheet(
-            visible = showFontPicker,
-            viewModel = viewModel,
-            onDismiss = { showFontPicker = false }
-        )
-
-        CategoryRulesSheet(
-            visible = showCategoryRules,
-            viewModel = viewModel,
-            onDismiss = { showCategoryRules = false }
-        )
     }
 }
 

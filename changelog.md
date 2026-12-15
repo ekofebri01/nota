@@ -4,8 +4,10 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
-## [v1.9.11] — Pembaruan Aplikasi (2026-12-15)
-- refactor(ui): replace mechanical drawer with spiral notebook drawer
+## [v1.9.11] — Panel Geser Dark Spiral Notebook & Efek 3D Balik Halaman (2026-12-15)
+- **Dark Spiral Notebook Drawer**: Mengubah tampilan panel geser samping menjadi buku catatan spiral gelap lengkap dengan ring kawat spiral metalik di sisi kiri, garis kertas catatan tipis, dan tumpukan tepi kertas.
+- **Efek 3D Membalik Halaman di Semua Menu Pengaturan**: Membuka Pengaturan Aplikasi beserta seluruh sub-menu pengaturan (Profil Bisnis, Database & Katalog, Tampilan & Gaya, Data & Cadangan, Perangkat & Aplikasi, serta Tentang Aplikasi) kini menggunakan animasi 3D membalik halaman kertas ke kiri bertumpu pada spiral.
+- **Tombol Kembali di Setiap Halaman**: Menyediakan tombol Kembali di header setiap sub-halaman notebook serta dukungan tombol Back perangkat untuk membalik halaman kembali ke halaman sebelumnya.
 
 ---
 

@@ -83,7 +83,8 @@ import com.ekofebri.nota.utils.NotaCategoryEngine
 fun CategoryRulesSheet(
     visible: Boolean,
     viewModel: NotaViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    embeddedInNotebook: Boolean = false
 ) {
     val context = LocalContext.current
     val rules by viewModel.categoryRules.collectAsState()
@@ -95,85 +96,80 @@ fun CategoryRulesSheet(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showReapplyAllConfirm by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = visible && editingRule == null && !isAddingNew && ruleToDelete == null && !showResetConfirm && !showReapplyAllConfirm) {
+    BackHandler(enabled = !embeddedInNotebook && visible && editingRule == null && !isAddingNew && ruleToDelete == null && !showResetConfirm && !showReapplyAllConfirm) {
         onDismiss()
     }
 
     val nonFallbackCount = remember(rules) { rules.count { !it.isDefaultFallback } }
 
-    FloatingWindowOverlay(
-        visible = visible,
-        onDismiss = onDismiss,
-        maxWidth = 560.dp,
-        heightFraction = 0.88f,
-        fillMaxHeight = true,
-        windowTestTag = "category_rules_floating_window"
-    ) {
+    val sheetContent: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ProCardSurface.copy(alpha = 0.78f))
-                    .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            if (!embeddedInNotebook) {
+                // Header
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ProCardSurface.copy(alpha = 0.78f))
+                        .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = AccentCyan.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(36.dp)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Category,
-                                contentDescription = null,
-                                tint = AccentCyan,
-                                modifier = Modifier.size(19.dp)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AccentCyan.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Category,
+                                    contentDescription = null,
+                                    tint = AccentCyan,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = "Kategori Nota & Aturan",
+                                style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Prioritas teratas menang saat barang campuran",
+                                style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                                color = TextMuted
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = "Kategori Nota & Aturan",
-                            style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Prioritas teratas menang saat barang campuran",
-                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
-                            color = TextMuted
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("category_rules_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup Aturan Kategori",
+                            tint = TextGray
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("category_rules_close_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Tutup Aturan Kategori",
-                        tint = TextGray
-                    )
-                }
+                HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
             }
-
-            HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
 
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(if (embeddedInNotebook) 12.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Action buttons row
@@ -459,6 +455,23 @@ fun CategoryRulesSheet(
                     }
                 }
             }
+        }
+    }
+
+    if (embeddedInNotebook) {
+        if (visible) {
+            sheetContent()
+        }
+    } else {
+        FloatingWindowOverlay(
+            visible = visible,
+            onDismiss = onDismiss,
+            maxWidth = 560.dp,
+            heightFraction = 0.88f,
+            fillMaxHeight = true,
+            windowTestTag = "category_rules_floating_window"
+        ) {
+            sheetContent()
         }
     }
 

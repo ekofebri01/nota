@@ -354,10 +354,7 @@ fun NotaApp(
             viewModel = viewModel,
             businessProfile = businessProfile,
             quickNotificationEnabled = quickNotificationEnabled,
-            onQuickNotificationToggle = toggleQuickNotification,
-            onOpenProducts = { showProductMaster = true },
-            onOpenCustomers = { showCustomerMaster = true },
-            hasBlockingOverlay = showProductMaster || showCustomerMaster
+            onQuickNotificationToggle = toggleQuickNotification
         )
 
         ProductMasterScreen(

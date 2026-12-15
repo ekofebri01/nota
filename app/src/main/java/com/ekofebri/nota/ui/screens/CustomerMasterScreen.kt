@@ -77,6 +77,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ekofebri.nota.models.Customer
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.ui.components.FloatingWindowOverlay
@@ -97,7 +99,8 @@ fun CustomerMasterScreen(
     visible: Boolean = true,
     viewModel: NotaViewModel,
     onDismiss: () -> Unit,
-    onSelectCustomer: ((Customer) -> Unit)? = null
+    onSelectCustomer: ((Customer) -> Unit)? = null,
+    embeddedInNotebook: Boolean = false
 ) {
     val context = LocalContext.current
     val customers by viewModel.customers.collectAsState()
@@ -109,7 +112,7 @@ fun CustomerMasterScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var customerToDelete by remember { mutableStateOf<Customer?>(null) }
 
-    BackHandler(enabled = visible && !showAddDialog && customerToEdit == null && customerToDelete == null) {
+    BackHandler(enabled = !embeddedInNotebook && visible && !showAddDialog && customerToEdit == null && customerToDelete == null) {
         onDismiss()
     }
 
@@ -122,17 +125,60 @@ fun CustomerMasterScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        FloatingWindowOverlay(
-            visible = visible,
-            onDismiss = onDismiss,
-            maxWidth = 580.dp,
-            heightFraction = 0.90f,
-            fillMaxHeight = true,
-            windowTestTag = "customer_master_floating_window"
-        ) {
+    val bodyContent: @Composable () -> Unit = {
             Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
+                if (embeddedInNotebook) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${customers.size} pelanggan tersimpan",
+                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                            color = TextMuted
+                        )
+                        if (notas.isNotEmpty() && onSelectCustomer == null) {
+                            Surface(
+                                modifier = Modifier.clickable(enabled = !isImporting) {
+                                    isImporting = true
+                                    viewModel.importCustomersFromNotas { count ->
+                                        isImporting = false
+                                        if (count > 0) {
+                                            Toast.makeText(context, "Berhasil mengimpor/memperbarui $count kontak dari riwayat nota!", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Semua kontak dari nota sudah tersimpan di database.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = AccentBlue.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = null,
+                                        tint = Color(0xFF7DE3FF),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (isImporting) "Mengimpor..." else "Impor",
+                                        style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF7DE3FF)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
                 // Floating Window Top Header
                 Row(
                     modifier = Modifier
@@ -235,6 +281,7 @@ fun CustomerMasterScreen(
                 }
 
                 HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+                }
 
                 Column(
                     modifier = Modifier
@@ -401,9 +448,28 @@ fun CustomerMasterScreen(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (embeddedInNotebook) {
+            if (visible) {
+                bodyContent()
+            }
+        } else {
+            FloatingWindowOverlay(
+                visible = visible,
+                onDismiss = onDismiss,
+                maxWidth = 580.dp,
+                heightFraction = 0.90f,
+                fillMaxHeight = true,
+                windowTestTag = "customer_master_floating_window"
+            ) {
+                bodyContent()
+            }
+        }
+
     CustomerFormDialog(
         visible = visible && (showAddDialog || customerToEdit != null),
         initialCustomer = customerToEdit,
+        useDialogWindow = embeddedInNotebook,
         onDismiss = {
             showAddDialog = false
             customerToEdit = null
@@ -574,6 +640,7 @@ private fun CustomerItemCard(
 fun CustomerFormDialog(
     visible: Boolean = true,
     initialCustomer: Customer? = null,
+    useDialogWindow: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (Customer) -> Unit
 ) {
@@ -592,6 +659,34 @@ fun CustomerFormDialog(
         sessionState.count++
     }
     sessionState.wasVisible = visible
+
+    if (useDialogWindow) {
+        if (visible) {
+            Dialog(
+                onDismissRequest = onDismiss,
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            ) {
+                FloatingWindowOverlay(
+                    visible = true,
+                    onDismiss = onDismiss,
+                    maxWidth = 540.dp,
+                    heightFraction = 0.88f,
+                    fillMaxHeight = false,
+                    dismissOnClickOutside = false,
+                    windowTestTag = "customer_form_floating_window"
+                ) {
+                    key(sessionState.count, cachedCustomer?.id) {
+                        CustomerFormBody(
+                            initialCustomer = cachedCustomer,
+                            onDismiss = onDismiss,
+                            onSave = onSave
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     BackHandler(enabled = visible) {
         onDismiss()
