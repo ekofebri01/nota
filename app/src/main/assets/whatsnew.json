@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.6",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.6)",
+    "description": "feat(ui): add category sales charts and collapsible settings."
+  },
+  {
     "version": "1.9.5",
     "icon": "new_releases",
     "title": "Grafik Bulanan per Kategori, Pengaturan Lipat & UI Ringkas (v1.9.5)",
