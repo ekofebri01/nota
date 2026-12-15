@@ -332,7 +332,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     )
     val githubRepo: StateFlow<String> = _githubRepo
 
-    private val _autoCheckUpdate = MutableStateFlow(prefs.getBoolean("auto_check_update", true))
+    private val _autoCheckUpdate = MutableStateFlow(prefs.getBoolean("auto_check_update", false))
     val autoCheckUpdate: StateFlow<Boolean> = _autoCheckUpdate
 
     private val _defaultDateFilter = MutableStateFlow(
@@ -382,10 +382,6 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         if (_quickNotificationEnabled.value) {
             NotificationActionService.startShow(application)
         }
-        // Otomatis cek pembaruan saat app pertama kali dibuka (independen dari proses backup)
-        if (_autoCheckUpdate.value && _githubRepo.value.isNotBlank()) {
-            checkForUpdates(manual = false)
-        }
         viewModelScope.launch(Dispatchers.IO) {
             // Otomatis sinkronisasi kontak pelanggan dari riwayat nota ke database jika belum ada
             try {
@@ -414,9 +410,6 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             .removeSuffix("/")
         _githubRepo.value = clean
         prefs.edit().putString("github_repo", clean).apply()
-        if (clean.isNotBlank()) {
-            checkForUpdates(manual = false)
-        }
     }
 
     fun setAutoCheckUpdate(enabled: Boolean) {
@@ -673,17 +666,13 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         _updateDialogDismissed.value = false
     }
 
-    fun checkForUpdates(manual: Boolean = false, onResult: ((Boolean, String) -> Unit)? = null) {
+    fun checkForUpdates(manual: Boolean = true, onResult: ((Boolean, String) -> Unit)? = null) {
+        if (_isCheckingUpdate.value) return
         val repo = _githubRepo.value.trim().ifBlank { "ekofebri01/nota" }
 
         viewModelScope.launch {
             _isCheckingUpdate.value = true
-            var result = UpdateManager.checkUpdateFromGitHub(repo, currentAppVersion)
-            // Jika gagal pada auto-check saat app baru dibuka (misal koneksi baru aktif), coba ulang 1x
-            if (result.isFailure && !manual) {
-                kotlinx.coroutines.delay(2500L)
-                result = UpdateManager.checkUpdateFromGitHub(repo, currentAppVersion)
-            }
+            val result = UpdateManager.checkUpdateFromGitHub(repo, currentAppVersion)
             _isCheckingUpdate.value = false
 
             result.onSuccess { info ->

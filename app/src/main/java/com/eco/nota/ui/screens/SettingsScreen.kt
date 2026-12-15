@@ -733,7 +733,7 @@ fun SettingsScreen(
                         SettingsItem(
                             icon = Icons.Default.SystemUpdate,
                             title = "Pembaruan Aplikasi (GitHub)",
-                            subtitle = if (isCheckingUpdate) "Sedang memeriksa pembaruan..." else if (updateInfo?.hasUpdate == true) "Versi baru ${updateInfo?.latestVersion} tersedia! Ketuk untuk perbarui" else "Versi ${viewModel.currentAppVersion} • Otomatis cek saat app dibuka",
+                            subtitle = if (isCheckingUpdate) "Sedang memeriksa pembaruan..." else if (updateInfo?.hasUpdate == true) "Versi baru ${updateInfo?.latestVersion} tersedia! Ketuk untuk perbarui" else "Versi ${viewModel.currentAppVersion} • Ketuk untuk periksa rilis terbaru",
                             onClick = {
                                 viewModel.checkForUpdates(manual = true) { _, msg ->
                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
