@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.11] — Pembaruan Aplikasi (2026-12-15)
+- refactor(ui): replace mechanical drawer with spiral notebook drawer
+
+---
+
 ## [v1.9.10] — Pembaruan Aplikasi (2026-12-15)
 - feat(ui): relocate search bar below category chips and auto-hide monthly sales chart when closed
 

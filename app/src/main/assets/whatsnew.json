@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.11",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.11)",
+    "description": "refactor(ui): replace mechanical drawer with spiral notebook drawer."
+  },
+  {
     "version": "1.9.10",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.10)",
