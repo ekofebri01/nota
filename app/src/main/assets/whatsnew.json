@@ -1,9 +1,9 @@
 [
   {
     "version": "1.9.12",
-    "icon": "new_releases",
-    "title": "Pembaruan Aplikasi (v1.9.12)",
-    "description": "refactor(ui): introduce dark spiral notebook drawer and embedded sheet support."
+    "icon": "star",
+    "title": "Panel Melayang Pintasan & Ambil Nota Terkelompok (v1.9.12)",
+    "description": "Pintasan tahan ikon aplikasi dan Notifikasi Pintas kini langsung membuka panel melayang mandiri di atas layar tanpa membuka aplikasi utama, otomatis kembali ke Home Screen setelah menyimpan nota, serta menyempurnakan Ambil Nota dengan pencarian tetap di atas, pengelompokan Tanggal/Pelanggan/Produk, dan pratinjau struk langsung di dalam panel."
   },
   {
     "version": "1.9.11",

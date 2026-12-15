@@ -13,7 +13,7 @@ android {
         applicationId = "com.ekofebri.nota"
         minSdk = 24
         targetSdk = 34
-        versionCode = 44
+        versionCode = 45
         versionName = "1.9.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

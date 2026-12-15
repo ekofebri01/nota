@@ -25,8 +25,11 @@ import com.ekofebri.nota.utils.FontManager
 import com.ekofebri.nota.utils.NotaCategoryEngine
 import com.ekofebri.nota.utils.UpdateDownloadState
 import com.ekofebri.nota.utils.UpdateManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -378,11 +381,11 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     private var downloadJob: Job? = null
 
     init {
-        UpdateManager.cleanupOldApks(application)
         if (_quickNotificationEnabled.value) {
             NotificationActionService.startShow(application)
         }
         viewModelScope.launch(Dispatchers.IO) {
+            UpdateManager.cleanupOldApks(application)
             // Otomatis sinkronisasi kontak pelanggan dari riwayat nota ke database jika belum ada
             try {
                 autoSyncCustomersFromNotasInternal()
@@ -772,130 +775,137 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         _updateDialogDismissed.value = true
     }
 
-    fun saveNota(nota: Nota) {
+    fun saveNota(nota: Nota, onSaved: (() -> Unit)? = null) {
         viewModelScope.launch {
-            val itemsJson = try {
-                jsonFormat.encodeToString(nota.items)
-            } catch (e: Exception) {
-                "[]"
-            }
-            val existingProductsDomain = withContext(Dispatchers.IO) {
-                try {
-                    productDao.getAllProductsDirect().map {
-                        Product(
-                            id = it.id,
-                            name = it.name,
-                            price = it.price,
-                            unit = it.unit,
-                            category = it.category,
-                            code = it.code,
-                            createdAt = it.createdAt
-                        )
-                    }
-                } catch (_: Exception) {
-                    emptyList()
+            withContext(NonCancellable) {
+                val itemsJson = try {
+                    jsonFormat.encodeToString(nota.items)
+                } catch (e: Exception) {
+                    "[]"
                 }
-            }
-            val activeRules = _categoryRules.value
-            val resolvedCategory = nota.category.trim().ifBlank {
-                NotaCategoryEngine.resolveNotaCategory(nota.items, existingProductsDomain, activeRules)
-            }
-            val entity = NotaEntity(
-                id = nota.id,
-                referenceCode = nota.referenceCode.ifEmpty { generateRefCode(nota.date) },
-                customerName = nota.customerName,
-                phoneNumber = nota.phoneNumber,
-                address = nota.address,
-                customerLabel = nota.customerLabel,
-                date = nota.date,
-                total = nota.total,
-                status = normalizeNotaStatus(nota.status),
-                subtotal = nota.subtotal,
-                taxPercent = nota.taxPercent,
-                discount = nota.discount,
-                shippingCost = nota.shippingCost,
-                deposit = nota.deposit,
-                paymentMethod = normalizePaymentMethod(nota.paymentMethod),
-                notes = nota.notes,
-                itemsJson = itemsJson,
-                isPickedUp = nota.isPickedUp,
-                category = resolvedCategory
-            )
-            dao.insertNota(entity)
+                val existingProductsDomain = withContext(Dispatchers.IO) {
+                    try {
+                        productDao.getAllProductsDirect().map {
+                            Product(
+                                id = it.id,
+                                name = it.name,
+                                price = it.price,
+                                unit = it.unit,
+                                category = it.category,
+                                code = it.code,
+                                createdAt = it.createdAt
+                            )
+                        }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+                val activeRules = _categoryRules.value
+                val resolvedCategory = nota.category.trim().ifBlank {
+                    NotaCategoryEngine.resolveNotaCategory(nota.items, existingProductsDomain, activeRules)
+                }
+                val entity = NotaEntity(
+                    id = nota.id,
+                    referenceCode = nota.referenceCode.ifEmpty { generateRefCode(nota.date) },
+                    customerName = nota.customerName,
+                    phoneNumber = nota.phoneNumber,
+                    address = nota.address,
+                    customerLabel = nota.customerLabel,
+                    date = nota.date,
+                    total = nota.total,
+                    status = normalizeNotaStatus(nota.status),
+                    subtotal = nota.subtotal,
+                    taxPercent = nota.taxPercent,
+                    discount = nota.discount,
+                    shippingCost = nota.shippingCost,
+                    deposit = nota.deposit,
+                    paymentMethod = normalizePaymentMethod(nota.paymentMethod),
+                    notes = nota.notes,
+                    itemsJson = itemsJson,
+                    isPickedUp = nota.isPickedUp,
+                    category = resolvedCategory
+                )
+                withContext(Dispatchers.IO) {
+                    dao.insertNota(entity)
+                }
 
-            // Auto-add products that don't exist yet in master product database
-            withContext(Dispatchers.IO) {
-                try {
-                    val existingProducts = productDao.getAllProductsDirect()
-                    nota.items.forEach { item ->
-                        val cleanName = item.name.trim()
-                        if (cleanName.isNotBlank()) {
-                            val exists = existingProducts.any { it.name.equals(cleanName, ignoreCase = true) }
-                            if (!exists) {
-                                val priceVal = item.price.trim().replace(".", "").replace(",", "").toLongOrNull() ?: 0L
-                                val unitVal = item.unit.trim().ifBlank { "Pcs" }
-                                val inferredCat = NotaCategoryEngine.inferProductCategory(
-                                    productName = cleanName,
-                                    rules = activeRules,
-                                    fallback = resolvedCategory.ifBlank { NotaCategoryEngine.DEFAULT_FALLBACK_CATEGORY }
-                                )
-                                val prodId = "PROD_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
-                                val code = "PRD-${cleanName.take(3).uppercase()}-${System.currentTimeMillis().toString().takeLast(3)}"
-                                val productEntity = ProductEntity(
-                                    id = prodId,
-                                    name = cleanName,
-                                    price = priceVal,
-                                    unit = unitVal,
-                                    category = inferredCat,
-                                    code = code,
+                // Auto-add products that don't exist yet in master product database
+                withContext(Dispatchers.IO) {
+                    try {
+                        val existingProducts = productDao.getAllProductsDirect()
+                        nota.items.forEach { item ->
+                            val cleanName = item.name.trim()
+                            if (cleanName.isNotBlank()) {
+                                val exists = existingProducts.any { it.name.equals(cleanName, ignoreCase = true) }
+                                if (!exists) {
+                                    val priceVal = item.price.trim().replace(".", "").replace(",", "").toLongOrNull() ?: 0L
+                                    val unitVal = item.unit.trim().ifBlank { "Pcs" }
+                                    val inferredCat = NotaCategoryEngine.inferProductCategory(
+                                        productName = cleanName,
+                                        rules = activeRules,
+                                        fallback = resolvedCategory.ifBlank { NotaCategoryEngine.DEFAULT_FALLBACK_CATEGORY }
+                                    )
+                                    val prodId = "PROD_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
+                                    val code = "PRD-${cleanName.take(3).uppercase()}-${System.currentTimeMillis().toString().takeLast(3)}"
+                                    val productEntity = ProductEntity(
+                                        id = prodId,
+                                        name = cleanName,
+                                        price = priceVal,
+                                        unit = unitVal,
+                                        category = inferredCat,
+                                        code = code,
+                                        createdAt = System.currentTimeMillis()
+                                    )
+                                    productDao.insertProduct(productEntity)
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // ignore
+                    }
+                }
+
+                // Auto-add or update customer if not exists or incomplete in customer database
+                withContext(Dispatchers.IO) {
+                    try {
+                        val cleanCustomerName = nota.customerName.trim()
+                        val isGeneric = cleanCustomerName.isBlank() || (cleanCustomerName.lowercase() in listOf("umum", "pelanggan umum") && nota.phoneNumber.isBlank() && nota.address.isBlank())
+                        if (!isGeneric) {
+                            val existingCustomers = customerDao.getAllCustomersDirect()
+                            val existingCust = existingCustomers.find { it.name.equals(cleanCustomerName, ignoreCase = true) }
+                            if (existingCust == null) {
+                                val custId = "CUST_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
+                                val customerEntity = CustomerEntity(
+                                    id = custId,
+                                    name = cleanCustomerName,
+                                    phoneNumber = nota.phoneNumber.trim(),
+                                    address = nota.address.trim(),
+                                    label = nota.customerLabel.ifBlank { "Pelanggan Nota" },
                                     createdAt = System.currentTimeMillis()
                                 )
-                                productDao.insertProduct(productEntity)
+                                customerDao.insertCustomer(customerEntity)
+                            } else {
+                                val shouldUpdatePhone = existingCust.phoneNumber.isBlank() && nota.phoneNumber.isNotBlank()
+                                val shouldUpdateAddress = existingCust.address.isBlank() && nota.address.isNotBlank()
+                                if (shouldUpdatePhone || shouldUpdateAddress) {
+                                    val updatedCust = existingCust.copy(
+                                        phoneNumber = if (shouldUpdatePhone) nota.phoneNumber.trim() else existingCust.phoneNumber,
+                                        address = if (shouldUpdateAddress) nota.address.trim() else existingCust.address
+                                    )
+                                    customerDao.insertCustomer(updatedCust)
+                                }
                             }
                         }
+                    } catch (e: Exception) {
+                        // ignore
                     }
-                } catch (e: Exception) {
-                    // ignore
                 }
             }
 
-            // Auto-add or update customer if not exists or incomplete in customer database
-            withContext(Dispatchers.IO) {
-                try {
-                    val cleanCustomerName = nota.customerName.trim()
-                    val isGeneric = cleanCustomerName.isBlank() || (cleanCustomerName.lowercase() in listOf("umum", "pelanggan umum") && nota.phoneNumber.isBlank() && nota.address.isBlank())
-                    if (!isGeneric) {
-                        val existingCustomers = customerDao.getAllCustomersDirect()
-                        val existingCust = existingCustomers.find { it.name.equals(cleanCustomerName, ignoreCase = true) }
-                        if (existingCust == null) {
-                            val custId = "CUST_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
-                            val customerEntity = CustomerEntity(
-                                id = custId,
-                                name = cleanCustomerName,
-                                phoneNumber = nota.phoneNumber.trim(),
-                                address = nota.address.trim(),
-                                label = nota.customerLabel.ifBlank { "Pelanggan Nota" },
-                                createdAt = System.currentTimeMillis()
-                            )
-                            customerDao.insertCustomer(customerEntity)
-                        } else {
-                            val shouldUpdatePhone = existingCust.phoneNumber.isBlank() && nota.phoneNumber.isNotBlank()
-                            val shouldUpdateAddress = existingCust.address.isBlank() && nota.address.isNotBlank()
-                            if (shouldUpdatePhone || shouldUpdateAddress) {
-                                val updatedCust = existingCust.copy(
-                                    phoneNumber = if (shouldUpdatePhone) nota.phoneNumber.trim() else existingCust.phoneNumber,
-                                    address = if (shouldUpdateAddress) nota.address.trim() else existingCust.address
-                                )
-                                customerDao.insertCustomer(updatedCust)
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    // ignore
-                }
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                performAutoBackup(showToast = true)
             }
-
-            performAutoBackup(showToast = true)
+            onSaved?.invoke()
         }
     }
 

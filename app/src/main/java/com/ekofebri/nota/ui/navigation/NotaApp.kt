@@ -185,6 +185,7 @@ fun NotaApp(
                 showSettings = false
                 showProductMaster = false
                 showCustomerMaster = false
+                showSideDrawer = false
                 showQuickNotaPicker = false
                 cachedNotaToEdit = null
                 notaToEdit = null
@@ -197,6 +198,7 @@ fun NotaApp(
                 showSettings = false
                 showProductMaster = false
                 showCustomerMaster = false
+                showSideDrawer = false
                 showCreateNota = false
                 notaToEdit = null
                 showQuickNotaPicker = true
@@ -336,15 +338,15 @@ fun NotaApp(
             notas = notas,
             businessProfile = businessProfile,
             onDismiss = { showQuickNotaPicker = false },
-            onSelectNota = { nota ->
-                showQuickNotaPicker = false
-                selectedNota = nota
-            },
+            onSelectNota = {},
             onCreateNewNota = {
                 showQuickNotaPicker = false
                 cachedNotaToEdit = null
                 notaToEdit = null
                 showCreateNota = true
+            },
+            onUpdateNotaStatus = { notaId, newStatus ->
+                viewModel.updateNotaStatus(notaId, newStatus)
             }
         )
 

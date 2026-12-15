@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_create_nota"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_create_nota"
+        android:shortcutShortLabel="@string/shortcut_create_nota_short"
+        android:shortcutLongLabel="@string/shortcut_create_nota_long">
+        <intent
+            android:action="com.ekofebri.nota.action.SHORTCUT_CREATE_NOTA"
+            android:targetPackage="com.ekofebri.nota"
+            android:targetClass="com.ekofebri.nota.QuickOverlayActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_pick_nota"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_pick_nota"
+        android:shortcutShortLabel="@string/shortcut_pick_nota_short"
+        android:shortcutLongLabel="@string/shortcut_pick_nota_long">
+        <intent
+            android:action="com.ekofebri.nota.action.SHORTCUT_PICK_NOTA"
+            android:targetPackage="com.ekofebri.nota"
+            android:targetClass="com.ekofebri.nota.QuickOverlayActivity" />
+    </shortcut>
+</shortcuts>

@@ -101,12 +101,16 @@ fun CreateNotaScreen(
     visible: Boolean = true,
     viewModel: NotaViewModel,
     notaToEdit: Nota? = null,
+    scrimAlpha: Float = 0.68f,
     onDismiss: () -> Unit
 ) {
     val businessProfile by viewModel.businessProfile.collectAsState()
     var showLiveReceiptPreview by remember { mutableStateOf(false) }
+    var mountLivePreview by remember { mutableStateOf(false) }
     var showProductPicker by remember { mutableStateOf(false) }
     var showCustomerPicker by remember { mutableStateOf(false) }
+    var mountProductPicker by remember { mutableStateOf(false) }
+    var mountCustomerPicker by remember { mutableStateOf(false) }
     var liveNotaForPreview by remember { mutableStateOf<Nota?>(null) }
     var onSaveFromPreview by remember { mutableStateOf<(() -> Unit)?>(null) }
     var onProductPicked by remember { mutableStateOf<((Product) -> Unit)?>(null) }
@@ -143,6 +147,7 @@ fun CreateNotaScreen(
             heightFraction = 0.92f,
             fillMaxHeight = true,
             dismissOnClickOutside = false,
+            scrimAlpha = scrimAlpha,
             windowTestTag = "create_nota_floating_window"
         ) {
             key(sessionState.count, notaToEdit?.id) {
@@ -153,14 +158,17 @@ fun CreateNotaScreen(
                     onOpenPreview = { notaPreview, saveAction ->
                         liveNotaForPreview = notaPreview
                         onSaveFromPreview = saveAction
+                        mountLivePreview = true
                         showLiveReceiptPreview = true
                     },
                     onOpenProductPicker = { callback ->
                         onProductPicked = callback
+                        mountProductPicker = true
                         showProductPicker = true
                     },
                     onOpenCustomerPicker = { callback ->
                         onCustomerPicked = callback
+                        mountCustomerPicker = true
                         showCustomerPicker = true
                     }
                 )
@@ -171,127 +179,133 @@ fun CreateNotaScreen(
         BackHandler(enabled = showLiveReceiptPreview) {
             showLiveReceiptPreview = false
         }
-        FloatingWindowOverlay(
-            visible = showLiveReceiptPreview && liveNotaForPreview != null,
-            onDismiss = { showLiveReceiptPreview = false },
-            maxWidth = 540.dp,
-            heightFraction = 0.90f,
-            fillMaxHeight = true,
-            windowTestTag = "live_receipt_floating_window"
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ProCardSurface.copy(alpha = 0.78f))
-                        .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+        if (mountLivePreview) {
+            FloatingWindowOverlay(
+                visible = showLiveReceiptPreview && liveNotaForPreview != null,
+                onDismiss = { showLiveReceiptPreview = false },
+                maxWidth = 540.dp,
+                heightFraction = 0.90f,
+                fillMaxHeight = true,
+                windowTestTag = "live_receipt_floating_window"
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ProCardSurface.copy(alpha = 0.78f))
+                            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = AccentBlue.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
-                            modifier = Modifier.size(34.dp)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ReceiptLong,
-                                    contentDescription = null,
-                                    tint = Color(0xFF7DE3FF),
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = AccentBlue.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = Color(0xFF7DE3FF),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                "Preview Struk",
+                                style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    showLiveReceiptPreview = false
+                                    onSaveFromPreview?.invoke()
+                                }
+                            ) {
+                                Text("Simpan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, color = AccentEmerald, fontSize = 14.5.sp))
+                            }
+                            IconButton(
+                                onClick = { showLiveReceiptPreview = false },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Tutup Preview", tint = TextGray, modifier = Modifier.size(22.dp))
                             }
                         }
+                    }
+
+                    HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         Text(
-                            "Preview Struk",
-                            style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            "Tampilan struk otomatis terupdate sesuai isian nota.",
+                            style = NotaTheme.typography.label.copy(fontSize = 12.sp),
+                            color = TextGray
                         )
-                    }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = {
-                                showLiveReceiptPreview = false
-                                onSaveFromPreview?.invoke()
-                            }
-                        ) {
-                            Text("Simpan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, color = AccentEmerald, fontSize = 14.5.sp))
+                        liveNotaForPreview?.let { previewNota ->
+                            ThermalReceiptView(
+                                nota = previewNota,
+                                businessProfile = businessProfile
+                            )
                         }
-                        IconButton(
+
+                        Button(
                             onClick = { showLiveReceiptPreview = false },
-                            modifier = Modifier.size(48.dp)
+                            colors = ButtonDefaults.buttonColors(containerColor = ProCardSurfaceLight),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Tutup Preview", tint = TextGray, modifier = Modifier.size(22.dp))
+                            Text("Kembali ke Formulir", style = NotaTheme.typography.body.copy(color = Color.White, fontWeight = FontWeight.Bold))
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
-                }
-
-                HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        "Tampilan struk otomatis terupdate sesuai isian nota.",
-                        style = NotaTheme.typography.label.copy(fontSize = 12.sp),
-                        color = TextGray
-                    )
-
-                    liveNotaForPreview?.let { previewNota ->
-                        ThermalReceiptView(
-                            nota = previewNota,
-                            businessProfile = businessProfile
-                        )
-                    }
-
-                    Button(
-                        onClick = { showLiveReceiptPreview = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = ProCardSurfaceLight),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Text("Kembali ke Formulir", style = NotaTheme.typography.body.copy(color = Color.White, fontWeight = FontWeight.Bold))
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }
 
         // Floating Product Picker
-        ProductMasterScreen(
-            visible = showProductPicker,
-            viewModel = viewModel,
-            onDismiss = { showProductPicker = false },
-            onSelectProduct = { selectedProduct ->
-                onProductPicked?.invoke(selectedProduct)
-                showProductPicker = false
-            }
-        )
+        if (mountProductPicker) {
+            ProductMasterScreen(
+                visible = showProductPicker,
+                viewModel = viewModel,
+                onDismiss = { showProductPicker = false },
+                onSelectProduct = { selectedProduct ->
+                    onProductPicked?.invoke(selectedProduct)
+                    showProductPicker = false
+                }
+            )
+        }
 
         // Floating Customer Picker
-        CustomerMasterScreen(
-            visible = showCustomerPicker,
-            viewModel = viewModel,
-            onDismiss = { showCustomerPicker = false },
-            onSelectCustomer = { selectedCustomer ->
-                onCustomerPicked?.invoke(selectedCustomer)
-                showCustomerPicker = false
-            }
-        )
+        if (mountCustomerPicker) {
+            CustomerMasterScreen(
+                visible = showCustomerPicker,
+                viewModel = viewModel,
+                onDismiss = { showCustomerPicker = false },
+                onSelectCustomer = { selectedCustomer ->
+                    onCustomerPicked?.invoke(selectedCustomer)
+                    showCustomerPicker = false
+                }
+            )
+        }
     }
 }
 
@@ -533,36 +547,48 @@ private fun CreateNotaFloatingBody(
     val shipVal by remember { derivedStateOf { shippingCost.toLongOrNull() ?: 0L } }
     val grandTotal by remember { derivedStateOf { (subtotal - discVal + shipVal).coerceAtLeast(0L) } }
 
+    var isSaving by remember { mutableStateOf(false) }
+
     val saveNotaAction = {
-        if (customerName.isBlank()) {
-            Toast.makeText(context, "Nama pelanggan harus diisi", Toast.LENGTH_SHORT).show()
-        } else if (items.any { it.name.isBlank() || it.price.isBlank() }) {
-            Toast.makeText(context, "Nama barang dan harga wajib diisi", Toast.LENGTH_SHORT).show()
-        } else {
-            val notaId = notaToEdit?.id ?: "NOTA_${System.currentTimeMillis()}"
-            val finalRefCode = referenceCode.ifBlank { viewModel.generateNextInvoiceNumber(selectedDate) }
-            val finalCategory = selectedCategory.trim().ifBlank { autoDetectedCategory }
-            val newNota = Nota(
-                id = notaId,
-                referenceCode = finalRefCode,
-                customerName = customerName,
-                phoneNumber = phoneNumber,
-                address = address,
-                date = selectedDate,
-                total = "Rp ${formatCurrency(grandTotal)}",
-                status = status,
-                subtotal = subtotal,
-                discount = discVal,
-                shippingCost = shipVal,
-                paymentMethod = paymentMethod,
-                notes = notes,
-                items = items,
-                isPickedUp = notaToEdit?.isPickedUp ?: false,
-                category = finalCategory
-            )
-            viewModel.saveNota(newNota)
-            Toast.makeText(context, if (notaToEdit != null) "Nota berhasil diperbarui!" else "Nota berhasil dibuat & disimpan!", Toast.LENGTH_SHORT).show()
-            onDismiss()
+        if (!isSaving) {
+            if (customerName.isBlank()) {
+                Toast.makeText(context, "Nama pelanggan harus diisi", Toast.LENGTH_SHORT).show()
+            } else if (items.any { it.name.isBlank() || it.price.isBlank() }) {
+                Toast.makeText(context, "Nama barang dan harga wajib diisi", Toast.LENGTH_SHORT).show()
+            } else {
+                isSaving = true
+                val appContext = context.applicationContext
+                val notaId = notaToEdit?.id ?: "NOTA_${System.currentTimeMillis()}"
+                val finalRefCode = referenceCode.ifBlank { viewModel.generateNextInvoiceNumber(selectedDate) }
+                val finalCategory = selectedCategory.trim().ifBlank { autoDetectedCategory }
+                val newNota = Nota(
+                    id = notaId,
+                    referenceCode = finalRefCode,
+                    customerName = customerName,
+                    phoneNumber = phoneNumber,
+                    address = address,
+                    date = selectedDate,
+                    total = "Rp ${formatCurrency(grandTotal)}",
+                    status = status,
+                    subtotal = subtotal,
+                    discount = discVal,
+                    shippingCost = shipVal,
+                    paymentMethod = paymentMethod,
+                    notes = notes,
+                    items = items,
+                    isPickedUp = notaToEdit?.isPickedUp ?: false,
+                    category = finalCategory
+                )
+                viewModel.saveNota(newNota) {
+                    isSaving = false
+                    Toast.makeText(
+                        appContext,
+                        if (notaToEdit != null) "Nota berhasil diperbarui!" else "Nota berhasil dibuat & disimpan!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    onDismiss()
+                }
+            }
         }
     }
 
@@ -948,6 +974,7 @@ private fun CreateNotaFloatingBody(
 
                 Button(
                     onClick = saveNotaAction,
+                    enabled = !isSaving,
                     colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -956,7 +983,10 @@ private fun CreateNotaFloatingBody(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Simpan Nota", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp))
+                    Text(
+                        if (isSaving) "Menyimpan..." else "Simpan Nota",
+                        style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    )
                 }
             }
         }

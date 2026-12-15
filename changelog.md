@@ -4,8 +4,10 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
-## [v1.9.12] — Pembaruan Aplikasi (2026-12-15)
-- refactor(ui): introduce dark spiral notebook drawer and embedded sheet support
+## [v1.9.12] — Panel Melayang Pintasan & Ambil Nota Terkelompok (2026-12-15)
+- **Pintasan Tahan Ikon Aplikasi & Notifikasi Drawer Mandiri**: Menahan ikon aplikasi (**Buat Nota Baru** & **Ambil Nota Cepat**) maupun mengetuk aksi di bar notifikasi kini langsung membuka panel melayang transparan di atas layar aktif tanpa memunculkan halaman utama aplikasi di belakangnya, dilengkapi sinkronisasi pintasan otomatis saat aplikasi dibuka.
+- **Simpan Terjamin Langsung ke Home Screen**: Menyelesaikan penyimpanan nota ke database lokal dan cadangan secara aman terlebih dahulu sebelum langsung menutup panel kembali ke Home Screen.
+- **Ambil Nota Terkelompok & Pratinjau Struk dalam Panel**: Kolom pencarian dan chip pengelompokan (**Tanggal** sebagai default, **Pelanggan**, dan **Produk** dengan nota multi-barang tampil di setiap kelompok produknya) terkunci tetap di atas saat digulir, serta mengetuk kartu nota langsung membuka pratinjau struk di dalam panel melayang.
 
 ---
 

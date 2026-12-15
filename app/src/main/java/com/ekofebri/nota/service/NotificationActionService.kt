@@ -14,7 +14,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.ekofebri.nota.MainActivity
+import com.ekofebri.nota.QuickOverlayActivity
 import com.ekofebri.nota.R
 
 class NotificationActionService : Service() {
@@ -107,7 +107,7 @@ class NotificationActionService : Service() {
 
             ensureChannel(context)
 
-            val createNotaIntent = Intent(context, MainActivity::class.java).apply {
+            val createNotaIntent = Intent(context, QuickOverlayActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -120,7 +120,7 @@ class NotificationActionService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val pickNotaIntent = Intent(context, MainActivity::class.java).apply {
+            val pickNotaIntent = Intent(context, QuickOverlayActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP

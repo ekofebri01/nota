@@ -74,6 +74,7 @@ fun FloatingWindowOverlay(
     heightFraction: Float = 0.90f,
     fillMaxHeight: Boolean = false,
     dismissOnClickOutside: Boolean = true,
+    scrimAlpha: Float = 0.68f,
     windowTestTag: String? = null,
     content: @Composable () -> Unit
 ) {
@@ -86,7 +87,7 @@ fun FloatingWindowOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.68f))
+                    .background(Color.Black.copy(alpha = scrimAlpha))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
