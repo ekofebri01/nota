@@ -105,6 +105,11 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+      - name: Clean up obsolete package directories
+        run: |
+          if [ -d "app/src/main/java/com/eco" ]; then
+            echo "Removing obsolete com/eco package files..."
+            rm -rf app/src/main/java/com/eco
           fi
 
       - name: Build Release APK
@@ -156,6 +161,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git rm -rf --ignore-unmatch app/src/main/java/com/eco || true
           git add app/build.gradle.kts \
             app/src/main/java/com/ekofebri/nota/models/NotaViewModel.kt \
             app/src/main/assets/whatsnew.json \
