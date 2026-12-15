@@ -738,17 +738,6 @@ fun HomeScreen(
                     }
                 }
 
-                // Compact Search Bar
-                HomeSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    onClear = {
-                        searchQuery = ""
-                        focusManager.clearFocus()
-                    },
-                    onSearchAction = { focusManager.clearFocus() }
-                )
-
                 // Compact Filter Tabs (Fixed)
                 val dateFilters = listOf("All Time", "Harian", "Bulanan", "Tahunan")
                 val statusFilters = listOf("Semua", "Lunas", "Tagihan", "Belum Diambil", "Sudah Diambil")
@@ -1023,6 +1012,17 @@ fun HomeScreen(
                     }
                 }
 
+                // Compact Search Bar (Below categories, above riwayat nota)
+                HomeSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onClear = {
+                        searchQuery = ""
+                        focusManager.clearFocus()
+                    },
+                    onSearchAction = { focusManager.clearFocus() }
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1059,18 +1059,20 @@ fun HomeScreen(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item(key = "monthly_sales_chart") {
-                    com.ekofebri.nota.ui.components.MonthlySalesChartCard(
-                        monthlyPoints = monthlySalesPoints,
-                        categorySeriesList = categoryMonthlySalesSeries,
-                        availableCategories = availableCategories,
-                        selectedChartFilter = selectedChartCategoryFilter,
-                        onSelectedChartFilterChange = { selectedChartCategoryFilter = it },
-                        isExpanded = isSalesChartExpanded,
-                        onToggleExpanded = { isSalesChartExpanded = !isSalesChartExpanded },
-                        monthCount = chartMonthCount,
-                        onMonthCountChange = { chartMonthCount = it }
-                    )
+                if (isSalesChartExpanded) {
+                    item(key = "monthly_sales_chart") {
+                        com.ekofebri.nota.ui.components.MonthlySalesChartCard(
+                            monthlyPoints = monthlySalesPoints,
+                            categorySeriesList = categoryMonthlySalesSeries,
+                            availableCategories = availableCategories,
+                            selectedChartFilter = selectedChartCategoryFilter,
+                            onSelectedChartFilterChange = { selectedChartCategoryFilter = it },
+                            isExpanded = isSalesChartExpanded,
+                            onToggleExpanded = { isSalesChartExpanded = !isSalesChartExpanded },
+                            monthCount = chartMonthCount,
+                            onMonthCountChange = { chartMonthCount = it }
+                        )
+                    }
                 }
 
                 if (filteredNotas.isEmpty()) {

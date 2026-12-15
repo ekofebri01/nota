@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.10",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.10)",
+    "description": "feat(ui): pindahkan kolom pencarian ke bawah filter kategori dan sembunyikan grafik bulanan saat ditutup."
+  },
+  {
     "version": "1.9.9",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.9)",
