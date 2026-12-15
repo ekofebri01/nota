@@ -5,7 +5,7 @@ Aplikasi kasir & manajemen nota transaksi Android berbasis **Kotlin** dan **Jetp
 ![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024--34)-10B981?style=flat-square)
 ![Language](https://img.shields.io/badge/Kotlin-1.9.24-6366F1?style=flat-square)
 ![UI](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-3B82F6?style=flat-square)
-![Version](https://img.shields.io/badge/Version-v1.9.7-F59E0B?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.9.8-F59E0B?style=flat-square)
 
 ---
 
@@ -60,7 +60,7 @@ Aplikasi kasir & manajemen nota transaksi Android berbasis **Kotlin** dan **Jetp
 | **Serialisasi & Backup** | Kotlinx Serialization JSON (`1.6.3`), `ZipOutputStream` |
 | **Image Loading & Crop** | Coil (`2.6.0`), Android Image Cropper (`4.3.0`) |
 | **Min / Target SDK** | API 24 (Android 7.0) / API 34 (Android 14) |
-| **Application ID** | `com.eco.nota` |
+| **Application ID** | `com.ekofebri.nota` |
 
 ---
 
@@ -74,7 +74,7 @@ scripts/
 app/src/main/
 ├── assets/
 │   └── whatsnew.json             # Sumber data dinamis "Catatan Pembaruan (What's New)"
-└── java/com/eco/nota/
+└── java/com/ekofebri/nota/
     ├── MainActivity.kt               # Entry point (edge-to-edge)
     ├── models/
     │   ├── NotaModels.kt             # Data model Nota, NotaItemInput, WhatsNewEntry, BusinessProfile
@@ -140,4 +140,4 @@ Secara default workflow memakai `debug.keystore.base64` sebagai fallback agar bu
 
 ## Catatan Pembaruan (Changelog)
 
-Lihat riwayat lengkap perubahan dari rilis awal hingga versi terbaru (**v1.9.7**) di file [`changelog.md`](./changelog.md).
+Lihat riwayat lengkap perubahan dari rilis awal hingga versi terbaru (**v1.9.8**) di file [`changelog.md`](./changelog.md).

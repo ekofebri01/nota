@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.eco.nota"
+    namespace = "com.ekofebri.nota"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.eco.nota"
+        applicationId = "com.ekofebri.nota"
         minSdk = 24
         targetSdk = 34
-        versionCode = 39
-        versionName = "1.9.7"
+        versionCode = 40
+        versionName = "1.9.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

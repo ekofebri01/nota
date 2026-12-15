@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.8] — Pembaruan Aplikasi (2026-12-15)
+- refactor(package): migrate application ID and package name to `com.ekofebri.nota`
+
+---
+
 ## [v1.9.7] — Pembaruan Aplikasi (2026-12-15)
 - refactor(update): disable automatic update check on startup
 

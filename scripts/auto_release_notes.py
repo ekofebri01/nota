@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GRADLE_FILE = ROOT / "app" / "build.gradle.kts"
-VIEWMODEL_FILE = ROOT / "app" / "src" / "main" / "java" / "com" / "eco" / "nota" / "models" / "NotaViewModel.kt"
+VIEWMODEL_FILE = ROOT / "app" / "src" / "main" / "java" / "com" / "ekofebri" / "nota" / "models" / "NotaViewModel.kt"
 CHANGELOG_FILE = ROOT / "changelog.md"
 WHATSNEW_FILE = ROOT / "app" / "src" / "main" / "assets" / "whatsnew.json"
 README_FILE = ROOT / "README.md"

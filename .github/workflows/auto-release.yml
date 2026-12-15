@@ -157,7 +157,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add app/build.gradle.kts \
-            app/src/main/java/com/eco/nota/models/NotaViewModel.kt \
+            app/src/main/java/com/ekofebri/nota/models/NotaViewModel.kt \
             app/src/main/assets/whatsnew.json \
             changelog.md \
             README.md

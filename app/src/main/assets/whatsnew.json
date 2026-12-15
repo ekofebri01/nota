@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.8",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.8)",
+    "description": "refactor(package): migrate application id and package name to com.ekofebri.nota."
+  },
+  {
     "version": "1.9.7",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.7)",
