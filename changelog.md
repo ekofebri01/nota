@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.7] — Pembaruan Aplikasi (2026-12-15)
+- refactor(update): disable automatic update check on startup
+
+---
+
 ## [v1.9.6] — Pembaruan Aplikasi (2026-12-15)
 - feat(ui): add category sales charts and collapsible settings
 
