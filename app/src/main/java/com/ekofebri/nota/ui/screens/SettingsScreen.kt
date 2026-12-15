@@ -960,13 +960,50 @@ private fun SettingsCategoryAccordion(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusinessProfileScreen(viewModel: NotaViewModel, onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Scaffold(
+            modifier = Modifier.ambientGlow(),
+            containerColor = ProBackground,
+            topBar = {
+                TopAppBar(
+                    title = { Text("Profil Bisnis", style = NotaTheme.typography.heading, color = Color.White) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ProBackground)
+                )
+            }
+        ) { innerPadding ->
+            BusinessProfilePageContent(
+                viewModel = viewModel,
+                onSaved = onDismiss,
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .imePadding()
+                    .padding(horizontal = 16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun BusinessProfilePageContent(
+    viewModel: NotaViewModel,
+    onSaved: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val currentProfile by viewModel.businessProfile.collectAsState()
-    
+
     var businessName by remember(currentProfile) { mutableStateOf(currentProfile.name) }
     var address by remember(currentProfile) { mutableStateOf(currentProfile.address) }
     var notes by remember(currentProfile) { mutableStateOf(currentProfile.notes) }
     var logoUri by remember(currentProfile) { mutableStateOf(currentProfile.logoUri) }
-    
+
     var bankName by remember(currentProfile) { mutableStateOf(currentProfile.bankName) }
     var bankAccount by remember(currentProfile) { mutableStateOf(currentProfile.bankAccount) }
     var bankHolder by remember(currentProfile) { mutableStateOf(currentProfile.bankHolder) }
@@ -989,7 +1026,7 @@ fun BusinessProfileScreen(viewModel: NotaViewModel, onDismiss: () -> Unit) {
             )
         )
         Toast.makeText(context, "Profil Bisnis disimpan", Toast.LENGTH_SHORT).show()
-        onDismiss()
+        onSaved()
     }
 
     val pickLogoLauncher = rememberLauncherForActivityResult(
@@ -1030,130 +1067,152 @@ fun BusinessProfileScreen(viewModel: NotaViewModel, onDismiss: () -> Unit) {
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Scaffold(
-            modifier = Modifier.ambientGlow(),
-            containerColor = ProBackground,
-            topBar = {
-                TopAppBar(
-                    title = { Text("Profil Bisnis", style = NotaTheme.typography.heading, color = Color.White) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Logo Section
+        Box(contentAlignment = Alignment.BottomEnd) {
+            Surface(
+                modifier = Modifier
+                    .size(88.dp)
+                    .testTag("business_profile_logo_picker")
+                    .clickable {
+                        pickLogoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
-                    actions = {
-                        TextButton(onClick = saveProfile, text = "Simpan")
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ProBackground)
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White
+            ) {
+                AsyncImage(
+                    model = logoUri,
+                    contentDescription = "Logo Toko",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    error = rememberVectorPainter(Icons.Default.Storefront)
                 )
             }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .imePadding()
-                    .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Surface(
+                modifier = Modifier.size(26.dp).offset(x = 5.dp, y = 5.dp),
+                shape = CircleShape,
+                color = AccentBlue
             ) {
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Logo Section
-                Box(contentAlignment = Alignment.BottomEnd) {
-                    Surface(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clickable {
-                                pickLogoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.White
-                    ) {
-                        AsyncImage(
-                            model = logoUri,
-                            contentDescription = "Logo",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            error = rememberVectorPainter(Icons.Default.Storefront)
-                        )
-                    }
-                    Surface(
-                        modifier = Modifier.size(28.dp).offset(x = 6.dp, y = 6.dp),
-                        shape = CircleShape,
-                        color = AccentBlue
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.padding(6.dp), tint = Color.White)
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Ketuk untuk ganti logo toko", style = NotaTheme.typography.label, color = TextGray)
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("INFORMASI DASAR", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
-                    NotaTextField(value = businessName, onValueChange = { businessName = it }, placeholder = "Nama Toko / Bisnis", leadingIcon = Icons.Default.Apartment)
-                    NotaTextField(value = address, onValueChange = { address = it }, placeholder = "Alamat Toko", leadingIcon = Icons.Default.LocationOn)
-                    NotaTextField(value = notes, onValueChange = { notes = it }, placeholder = "Catatan Struk (Contoh: Terima Kasih)", leadingIcon = Icons.AutoMirrored.Filled.Notes)
-
-                    Text("DETAIL BANK & TRANSFER", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
-                    NotaTextField(value = bankName, onValueChange = { bankName = it }, placeholder = "Nama Bank (BCA, Mandiri, dll)")
-                    NotaTextField(value = bankAccount, onValueChange = { bankAccount = it }, placeholder = "Nomor Rekening")
-                    NotaTextField(value = bankHolder, onValueChange = { bankHolder = it }, placeholder = "Nama Pemilik Rekening")
-
-                    Text("DETAIL E-WALLET", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
-                    NotaTextField(value = eWalletInfo, onValueChange = { eWalletInfo = it }, placeholder = "Info E-Wallet (Contoh: DANA/OVO 08xx a/n Nama)", leadingIcon = Icons.Default.Wallet)
-
-                    Text("QRIS PEMBAYARAN", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Gambar QRIS", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                            Text("Pilih foto QRIS agar tampil di atas nota & discan pelanggan", style = NotaTheme.typography.label, color = TextGray)
-                        }
-                        Button(
-                            onClick = { pickQrisLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Pilih QRIS", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                        }
-                    }
-
-                    if (qrisUri != null) {
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Surface(
-                                modifier = Modifier.size(160.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
-                            ) {
-                                AsyncImage(
-                                    model = qrisUri,
-                                    contentDescription = "QRIS Preview",
-                                    modifier = Modifier.fillMaxSize().padding(8.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(40.dp))
+                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.padding(5.dp), tint = Color.White)
             }
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Ketuk untuk ganti logo toko", style = NotaTheme.typography.label, color = TextGray)
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("INFORMASI DASAR", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
+            NotaTextField(value = businessName, onValueChange = { businessName = it }, placeholder = "Nama Toko / Bisnis", leadingIcon = Icons.Default.Apartment)
+            NotaTextField(value = address, onValueChange = { address = it }, placeholder = "Alamat Toko", leadingIcon = Icons.Default.LocationOn)
+            NotaTextField(value = notes, onValueChange = { notes = it }, placeholder = "Catatan Struk (Contoh: Terima Kasih)", leadingIcon = Icons.AutoMirrored.Filled.Notes)
+
+            Text("DETAIL BANK & TRANSFER", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
+            NotaTextField(value = bankName, onValueChange = { bankName = it }, placeholder = "Nama Bank (BCA, Mandiri, dll)")
+            NotaTextField(value = bankAccount, onValueChange = { bankAccount = it }, placeholder = "Nomor Rekening")
+            NotaTextField(value = bankHolder, onValueChange = { bankHolder = it }, placeholder = "Nama Pemilik Rekening")
+
+            Text("DETAIL E-WALLET", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
+            NotaTextField(value = eWalletInfo, onValueChange = { eWalletInfo = it }, placeholder = "Info E-Wallet (Contoh: DANA/OVO 08xx a/n Nama)", leadingIcon = Icons.Default.Wallet)
+
+            Text("QRIS PEMBAYARAN", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = TextMuted)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Gambar QRIS", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                    Text("Pilih foto QRIS agar tampil di atas nota & discan pelanggan", style = NotaTheme.typography.label, color = TextGray)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = { pickQrisLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("business_profile_qris_button")
+                ) {
+                    Text("Pilih QRIS", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                }
+            }
+
+            if (qrisUri != null) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Surface(
+                        modifier = Modifier.size(150.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+                    ) {
+                        AsyncImage(
+                            model = qrisUri,
+                            contentDescription = "QRIS Preview",
+                            modifier = Modifier.fillMaxSize().padding(8.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Button(
+                onClick = saveProfile,
+                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("business_profile_save_button")
+            ) {
+                Text("Simpan Profil Bisnis", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupRestoreScreen(viewModel: NotaViewModel, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Scaffold(
+            modifier = Modifier.ambientGlow(),
+            containerColor = ProBackground,
+            topBar = {
+                TopAppBar(
+                    title = { Text("Kelola Data & Cadangan", style = NotaTheme.typography.heading, color = Color.White) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ProBackground)
+                )
+            }
+        ) { innerPadding ->
+            BackupRestorePageContent(
+                viewModel = viewModel,
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .padding(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun BackupRestorePageContent(
+    viewModel: NotaViewModel,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
 
     // Folder backup pilihan pengguna (SAF) - dipilih sekali, lalu auto-backup menimpa file di sana
@@ -1171,219 +1230,198 @@ fun BackupRestoreScreen(viewModel: NotaViewModel, onDismiss: () -> Unit) {
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            modifier = Modifier.ambientGlow(),
-            containerColor = ProBackground,
-            topBar = {
-                TopAppBar(
-                    title = { Text("Kelola Data & Cadangan", style = NotaTheme.typography.heading, color = Color.White) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+    val pickBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val container = BackupUtils.importAny(context, uri)
+                if (container != null && (container.notas.isNotEmpty() || container.businessProfile != null)) {
+                    viewModel.importBackup(
+                        container = container,
+                        onSuccess = {
+                            Toast.makeText(context, "✅ Berhasil memulihkan ${container.notas.size} nota dan profil usaha (beserta logo/QRIS)!", Toast.LENGTH_LONG).show()
+                        },
+                        onError = { err ->
+                            Toast.makeText(context, "Gagal memulihkan: $err", Toast.LENGTH_LONG).show()
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ProBackground)
-                )
+                    )
+                } else if (container != null) {
+                    Toast.makeText(context, "File kosong atau format tidak sesuai.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal memproses berkas: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
             }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Target Folder Card (Sesuai Permintaan)
-                Card(
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Target Folder Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+            border = BorderStroke(1.dp, Color(0xFF10C48C).copy(alpha = 0.5f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = ProCardSurface),
-                    border = BorderStroke(1.dp, Color(0xFF10C48C).copy(alpha = 0.5f))
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Lokasi Folder Backup", style = NotaTheme.typography.heading.copy(fontSize = 15.sp), color = Color.White)
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFF10C48C).copy(alpha = 0.2f)
-                            ) {
-                                Text(
-                                    "AUTO OVERWRITE",
-                                    style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                    color = Color(0xFF10C48C),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFE2E8F0), // Lighter background for better contrast
-                            border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = backupFolderLabel?.let { "📁 $it" } ?: "Belum ada folder dipilih",
-                                    style = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-                                )
-                                Text(
-                                    text = "📦 nota_backup.zip (Lengkap Data + Foto Logo & QRIS)",
-                                    style = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.5.sp, color = Color(0xFF1E3A8A), fontWeight = FontWeight.SemiBold)
-                                )
-                                Text(
-                                    text = "📄 nota_backup.json (Berkas Data JSON)",
-                                    style = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.5.sp, color = Color(0xFF475569))
-                                )
-                            }
-                        }
-
+                    Text("Lokasi Folder Backup", style = NotaTheme.typography.heading.copy(fontSize = 14.5.sp), color = Color.White)
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xFF10C48C).copy(alpha = 0.2f)
+                    ) {
                         Text(
-                            text = "Setiap tambah nota, edit nota, atau ubah profil toko, file ZIP (lengkap foto logo & QRIS) dan JSON otomatis diperbarui (overwrite) tanpa menumpuk berkas.",
-                            style = NotaTheme.typography.label.copy(fontSize = 12.sp),
-                            color = TextGray
+                            "AUTO",
+                            style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                            color = Color(0xFF10C48C),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
-
-                        // Pilih folder backup sekali (SAF) - tidak perlu izin "Akses semua file"
-                        Button(
-                            onClick = {
-                                try {
-                                    pickBackupFolderLauncher.launch(null)
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Pemilih folder tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (backupFolderLabel == null) Color(0xFFFFB020) else ProBorder
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                Icons.Default.Security,
-                                contentDescription = null,
-                                tint = if (backupFolderLabel == null) Color.Black else Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                if (backupFolderLabel == null) "Pilih Folder Backup (cukup sekali)" else "Ganti Folder Backup",
-                                style = NotaTheme.typography.body.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (backupFolderLabel == null) Color.Black else Color.White
-                                )
-                            )
-                        }
-
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    viewModel.triggerAutoBackup(showToast = true)
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Cadangkan", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                            }
-
-                            Button(
-                                onClick = {
-                                    viewModel.restoreLatestAutoBackup(
-                                        onSuccess = { count ->
-                                            Toast.makeText(context, "Berhasil memulihkan $count nota dan profil usaha!", Toast.LENGTH_LONG).show()
-                                        },
-                                        onError = { err ->
-                                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                        }
-                                    )
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10C48C)),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Pulihkan", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                BackupUtils.shareBackupZip(context)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C6FFF)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Bagikan Berkas Backup ZIP", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                        }
                     }
                 }
 
-                // Import Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = ProCardSurface),
-                    border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFE2E8F0),
+                    border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Pulihkan Data dari Berkas (.ZIP / .JSON)", style = NotaTheme.typography.heading.copy(fontSize = 16.sp), color = Color.White)
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "Pilih berkas cadangan (.ZIP atau .JSON) dari memori HP, Google Drive, atau WhatsApp. Berkas ZIP otomatis memulihkan seluruh nota dan file gambar Logo Toko & QRIS.",
-                            style = NotaTheme.typography.label,
-                            color = TextGray
+                            text = backupFolderLabel?.let { "📁 $it" } ?: "Belum ada folder dipilih",
+                            style = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
                         )
-                        
-                        val pickBackupLauncher = rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.GetContent()
-                        ) { uri ->
-                            if (uri != null) {
-                                try {
-                                    val container = BackupUtils.importAny(context, uri)
-                                    if (container != null && (container.notas.isNotEmpty() || container.businessProfile != null)) {
-                                        viewModel.importBackup(
-                                            container = container,
-                                            onSuccess = {
-                                                Toast.makeText(context, "✅ Berhasil memulihkan ${container.notas.size} nota dan profil usaha (beserta logo/QRIS)!", Toast.LENGTH_LONG).show()
-                                            },
-                                            onError = { err ->
-                                                Toast.makeText(context, "Gagal memulihkan: $err", Toast.LENGTH_LONG).show()
-                                            }
-                                        )
-                                    } else if (container != null) {
-                                        Toast.makeText(context, "File kosong atau format tidak sesuai.", Toast.LENGTH_SHORT).show()
-                                    }
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Gagal memproses berkas: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-
-                        Button(
-                            onClick = { pickBackupLauncher.launch("*/*") },
-                            colors = ButtonDefaults.buttonColors(containerColor = ProBorder),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Pilih File Backup (.ZIP / .JSON)", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                        }
+                        Text(
+                            text = "📦 nota_backup.zip (Data + Logo & QRIS)",
+                            style = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFF1E3A8A), fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = "📄 nota_backup.json (Berkas Data JSON)",
+                            style = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFF475569))
+                        )
                     }
+                }
+
+                Text(
+                    text = "Setiap tambah nota, edit nota, atau ubah profil toko, file ZIP (lengkap foto logo & QRIS) dan JSON otomatis diperbarui (overwrite) tanpa menumpuk berkas.",
+                    style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                    color = TextGray
+                )
+
+                Button(
+                    onClick = {
+                        try {
+                            pickBackupFolderLauncher.launch(null)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Pemilih folder tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (backupFolderLabel == null) Color(0xFFFFB020) else ProBorder
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_select_folder_button")
+                ) {
+                    Icon(
+                        Icons.Default.Security,
+                        contentDescription = null,
+                        tint = if (backupFolderLabel == null) Color.Black else Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        if (backupFolderLabel == null) "Pilih Folder Backup" else "Ganti Folder Backup",
+                        style = NotaTheme.typography.body.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = if (backupFolderLabel == null) Color.Black else Color.White
+                        )
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { viewModel.triggerAutoBackup(showToast = true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("backup_now_button")
+                    ) {
+                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Cadangkan", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White), maxLines = 1)
+                    }
+
+                    Button(
+                        onClick = {
+                            viewModel.restoreLatestAutoBackup(
+                                onSuccess = { count ->
+                                    Toast.makeText(context, "Berhasil memulihkan $count nota dan profil usaha!", Toast.LENGTH_LONG).show()
+                                },
+                                onError = { err ->
+                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10C48C)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("backup_restore_auto_button")
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Pulihkan", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White), maxLines = 1)
+                    }
+                }
+
+                Button(
+                    onClick = { BackupUtils.shareBackupZip(context) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C6FFF)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_share_zip_button")
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Bagikan Berkas Backup ZIP", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
                 }
             }
         }
+
+        // Import Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+            border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Pulihkan Data dari Berkas (.ZIP / .JSON)", style = NotaTheme.typography.heading.copy(fontSize = 14.5.sp), color = Color.White)
+                Text(
+                    "Pilih berkas cadangan (.ZIP atau .JSON) dari memori HP, Google Drive, atau WhatsApp. Berkas ZIP otomatis memulihkan seluruh nota dan file gambar Logo Toko & QRIS.",
+                    style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                    color = TextGray
+                )
+
+                Button(
+                    onClick = { pickBackupLauncher.launch("*/*") },
+                    colors = ButtonDefaults.buttonColors(containerColor = ProBorder),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_import_file_button")
+                ) {
+                    Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Pilih File Backup (.ZIP / .JSON)", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp), color = Color.White)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
@@ -1413,9 +1451,6 @@ fun WhatsNewItem(icon: ImageVector, title: String, description: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutDialog(viewModel: NotaViewModel, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val isChecking by viewModel.isCheckingUpdate.collectAsState()
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1435,139 +1470,159 @@ fun AboutDialog(viewModel: NotaViewModel, onDismiss: () -> Unit) {
                 )
             }
         ) { innerPadding ->
-            Column(
+            AboutAppPageContent(
+                viewModel = viewModel,
+                showCloseButton = true,
+                onClose = onDismiss,
                 modifier = Modifier
                     .padding(innerPadding)
                     .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            )
+        }
+    }
+}
+
+@Composable
+fun AboutAppPageContent(
+    viewModel: NotaViewModel,
+    showCloseButton: Boolean = false,
+    onClose: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val isChecking by viewModel.isCheckingUpdate.collectAsState()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // App Banner Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+            border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // App Banner Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = ProCardSurface),
-                    border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+                Surface(
+                    shape = CircleShape,
+                    modifier = Modifier.size(56.dp),
+                    color = AccentBlue.copy(alpha = 0.2f),
+                    border = BorderStroke(1.5.dp, AccentBlue)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            modifier = Modifier.size(64.dp),
-                            color = AccentBlue.copy(alpha = 0.2f),
-                            border = BorderStroke(1.5.dp, AccentBlue)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Storefront, contentDescription = null, tint = Color(0xFF7DE3FF), modifier = Modifier.size(32.dp))
-                            }
-                        }
-
-                        Text("Nota Kasir Pro Edition", style = NotaTheme.typography.heading.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold), color = Color.White)
-                        
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = AccentBlue.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
-                        ) {
-                            Text(
-                                "Versi ${viewModel.currentAppVersion} (Pro Edition)",
-                                style = NotaTheme.typography.label.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold),
-                                color = Color(0xFF7DE3FF),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        Text(
-                            "Aplikasi kasir & pembuatan nota transaksi cepat, jernih, dan 100% aman tersimpan di memori lokal HP tanpa bergantung internet.",
-                            style = NotaTheme.typography.label.copy(fontSize = 12.sp),
-                            color = TextGray,
-                            textAlign = TextAlign.Center
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Button(
-                            onClick = {
-                                viewModel.checkForUpdates(manual = true) { _, msg ->
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            enabled = !isChecking,
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            if (isChecking) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Memeriksa Pembaruan...", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                            } else {
-                                Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Periksa Pembaruan Sekarang", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
-                            }
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Storefront, contentDescription = null, tint = Color(0xFF7DE3FF), modifier = Modifier.size(28.dp))
                     }
                 }
 
-                // What's New Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = ProCardSurface),
-                    border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+                Text("Nota Kasir Pro Edition", style = NotaTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), color = Color.White)
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AccentBlue.copy(alpha = 0.2f),
+                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.NewReleases, contentDescription = null, tint = AccentEmerald, modifier = Modifier.size(20.dp))
-                            Text("CATATAN PEMBARUAN (WHAT'S NEW)", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp), color = Color.White)
-                        }
-
-                        HorizontalDivider(color = ProBorder)
-
-                        val whatsNewEntries = remember(context) {
-                            loadWhatsNewEntries(context)
-                        }
-                        whatsNewEntries.forEachIndexed { index, entry ->
-                            WhatsNewItem(
-                                icon = resolveWhatsNewIcon(entry.icon),
-                                title = entry.title,
-                                description = entry.description
-                            )
-                            if (index < whatsNewEntries.lastIndex) {
-                                HorizontalDivider(color = ProBorder.copy(alpha = 0.5f))
-                            }
-                        }
-                    }
+                    Text(
+                        "Versi ${viewModel.currentAppVersion} (Pro Edition)",
+                        style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        color = Color(0xFF7DE3FF),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Aplikasi kasir & pembuatan nota transaksi cepat, jernih, dan 100% aman tersimpan di memori lokal HP tanpa bergantung internet.",
+                    style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                    color = TextGray,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Button(
-                    onClick = onDismiss,
+                    onClick = {
+                        viewModel.checkForUpdates(manual = true) { _, msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    enabled = !isChecking,
                     colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("about_check_update_button")
                 ) {
-                    Text("Tutup", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp))
+                    if (isChecking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Memeriksa Pembaruan...", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
+                    } else {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Periksa Pembaruan Sekarang", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, color = Color.White))
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
+
+        // What's New Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+            border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.NewReleases, contentDescription = null, tint = AccentEmerald, modifier = Modifier.size(18.dp))
+                    Text("CATATAN PEMBARUAN", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = Color.White)
+                }
+
+                HorizontalDivider(color = ProBorder)
+
+                val whatsNewEntries = remember(context) {
+                    loadWhatsNewEntries(context)
+                }
+                whatsNewEntries.forEachIndexed { index, entry ->
+                    WhatsNewItem(
+                        icon = resolveWhatsNewIcon(entry.icon),
+                        title = entry.title,
+                        description = entry.description
+                    )
+                    if (index < whatsNewEntries.lastIndex) {
+                        HorizontalDivider(color = ProBorder.copy(alpha = 0.5f))
+                    }
+                }
+            }
+        }
+
+        if (showCloseButton) {
+            Button(
+                onClick = onClose,
+                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Text("Tutup", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 

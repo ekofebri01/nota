@@ -96,6 +96,7 @@ import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.service.NotificationActionService
 import com.ekofebri.nota.ui.components.QuickNotaPickerSheet
+import com.ekofebri.nota.ui.components.SpiralNotebookDrawer
 import com.ekofebri.nota.ui.screens.CreateNotaScreen
 import com.ekofebri.nota.ui.screens.CustomerMasterScreen
 import com.ekofebri.nota.ui.screens.DetailNotaScreen
@@ -320,18 +321,6 @@ fun NotaApp(
             onDismiss = { showSettings = false }
         )
 
-        ProductMasterScreen(
-            visible = showProductMaster,
-            viewModel = viewModel,
-            onDismiss = { showProductMaster = false }
-        )
-
-        CustomerMasterScreen(
-            visible = showCustomerMaster,
-            viewModel = viewModel,
-            onDismiss = { showCustomerMaster = false }
-        )
-
         CreateNotaScreen(
             visible = showCreateNota || notaToEdit != null,
             viewModel = viewModel,
@@ -359,16 +348,28 @@ fun NotaApp(
             }
         )
 
-        MechanicalPneumaticDrawer(
+        SpiralNotebookDrawer(
             visible = showSideDrawer,
             onDismiss = { showSideDrawer = false },
+            viewModel = viewModel,
             businessProfile = businessProfile,
             quickNotificationEnabled = quickNotificationEnabled,
             onQuickNotificationToggle = toggleQuickNotification,
-            onProductsClicked = { showProductMaster = true },
-            onCustomersClicked = { showCustomerMaster = true },
-            onSettingsClicked = { showSettings = true },
-            currentVersion = viewModel.currentAppVersion
+            onOpenProducts = { showProductMaster = true },
+            onOpenCustomers = { showCustomerMaster = true },
+            hasBlockingOverlay = showProductMaster || showCustomerMaster
+        )
+
+        ProductMasterScreen(
+            visible = showProductMaster,
+            viewModel = viewModel,
+            onDismiss = { showProductMaster = false }
+        )
+
+        CustomerMasterScreen(
+            visible = showCustomerMaster,
+            viewModel = viewModel,
+            onDismiss = { showCustomerMaster = false }
         )
     }
 
@@ -473,229 +474,3 @@ fun MainAppBar(
     }
 }
 
-@OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)
-@Composable
-fun MechanicalPneumaticDrawer(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    businessProfile: com.ekofebri.nota.models.BusinessProfile,
-    quickNotificationEnabled: Boolean,
-    onQuickNotificationToggle: () -> Unit,
-    onProductsClicked: () -> Unit,
-    onCustomersClicked: () -> Unit,
-    onSettingsClicked: () -> Unit,
-    currentVersion: String
-) {
-    val transitionState = remember { MutableTransitionState(false) }
-    transitionState.targetState = visible
-
-    if (!transitionState.currentState && !transitionState.targetState && transitionState.isIdle) {
-        return
-    }
-
-    BackHandler(enabled = visible) {
-        onDismiss()
-    }
-
-    val transition = rememberTransition(transitionState, label = "FloatingDrawerTransition")
-    val slideProgress by transition.animateFloat(
-        transitionSpec = {
-            if (targetState) {
-                tween(
-                    durationMillis = 360,
-                    easing = CubicBezierEasing(0.18f, 0.90f, 0.24f, 1.0f)
-                )
-            } else {
-                tween(
-                    durationMillis = 280,
-                    easing = CubicBezierEasing(0.36f, 0.04f, 0.20f, 1.0f)
-                )
-            }
-        },
-        label = "SlideProgress"
-    ) { isOpen ->
-        if (isOpen) 1f else 0f
-    }
-
-    val density = LocalDensity.current
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .zIndex(100f)
-    ) {
-        val maxW = maxWidth
-        val maxH = maxHeight
-        val leftMarginDp = 14.dp
-        val panelWidthDp = (maxW * 0.72f).coerceIn(248.dp, 304.dp)
-
-        val panelWidthPx = with(density) { panelWidthDp.toPx() }
-        val leftMarginPx = with(density) { leftMarginDp.toPx() }
-        val hiddenOffsetPx = -panelWidthPx - with(density) { 16.dp.toPx() }
-        val currentPanelLeftPx = hiddenOffsetPx + (leftMarginPx - hiddenOffsetPx) * slideProgress
-
-        // Scrim backdrop
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.66f * slideProgress))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-        )
-
-        // Content-sized Floating Side Panel
-        Surface(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset { IntOffset(currentPanelLeftPx.roundToInt(), 0) }
-                .width(panelWidthDp)
-                .wrapContentHeight()
-                .heightIn(max = (maxH - 72.dp).coerceAtLeast(240.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                ),
-            color = ProCardSurface,
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient),
-            shadowElevation = 24.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .ambientGlow()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Header Store Profile / App Title
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF4C6FFF).copy(alpha = 0.25f),
-                        border = BorderStroke(1.dp, Color(0xFF4C6FFF)),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ReceiptLong,
-                                contentDescription = null,
-                                tint = Color(0xFF7DE3FF),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = businessProfile.name.ifBlank { "Nota Kasir Pro" },
-                            style = NotaTheme.typography.heading.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Versi $currentVersion • Pro Edition",
-                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
-                            color = Color(0xFF7DE3FF)
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = com.ekofebri.nota.ui.theme.ProBorder)
-
-                // Menu Items
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    // Notifikasi Pintas
-                    ListItem(
-                        headlineContent = { Text("Notifikasi Pintas", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
-                        supportingContent = { Text(if (quickNotificationEnabled) "Aktif di bar status" else "Ketuk untuk mengaktifkan", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
-                        leadingContent = {
-                            Icon(
-                                imageVector = if (quickNotificationEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                contentDescription = null,
-                                tint = if (quickNotificationEnabled) AccentEmerald else TextGray
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = quickNotificationEnabled,
-                                onCheckedChange = { onQuickNotificationToggle() },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = AccentEmerald
-                                )
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onQuickNotificationToggle() }
-                            .testTag("drawer_quick_notification_item")
-                    )
-
-                    // Database Pelanggan
-                    ListItem(
-                        headlineContent = { Text("Database Pelanggan", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
-                        supportingContent = { Text("Kelola data & alamat pelanggan", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
-                        leadingContent = {
-                            Icon(Icons.Default.People, contentDescription = null, tint = Color(0xFF7DE3FF))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onDismiss()
-                                onCustomersClicked()
-                            }
-                            .testTag("drawer_customers_item")
-                    )
-
-                    // Master Produk
-                    ListItem(
-                        headlineContent = { Text("Master Produk & Harga", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
-                        supportingContent = { Text("Daftar barang, kategori, & satuan", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
-                        leadingContent = {
-                            Icon(Icons.Default.Inventory2, contentDescription = null, tint = Color(0xFF7DE3FF))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onDismiss()
-                                onProductsClicked()
-                            }
-                            .testTag("drawer_products_item")
-                    )
-
-                    // Pengaturan
-                    ListItem(
-                        headlineContent = { Text("Pengaturan Aplikasi", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), color = Color.White) },
-                        supportingContent = { Text("Profil toko, QRIS, & tema font", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray) },
-                        leadingContent = {
-                            Icon(Icons.Default.Settings, contentDescription = null, tint = Color(0xFF7DE3FF))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onDismiss()
-                                onSettingsClicked()
-                            }
-                            .testTag("drawer_settings_item")
-                    )
-                }
-            }
-        }
-    }
-}
