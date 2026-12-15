@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.9",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.9)",
+    "description": "ci: fix unclosed conditional in auto-release workflow."
+  },
+  {
     "version": "1.9.8",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.8)",
