@@ -13,8 +13,8 @@ android {
         applicationId = "com.ekofebri.nota"
         minSdk = 24
         targetSdk = 34
-        versionCode = 43
-        versionName = "1.9.11"
+        versionCode = 44
+        versionName = "1.9.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

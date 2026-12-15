@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.12",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.12)",
+    "description": "refactor(ui): introduce dark spiral notebook drawer and embedded sheet support."
+  },
+  {
     "version": "1.9.11",
     "icon": "star",
     "title": "Panel Geser Dark Spiral Notebook & 3D Balik Halaman (v1.9.11)",
