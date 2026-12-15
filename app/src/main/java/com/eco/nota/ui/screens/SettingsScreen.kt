@@ -12,12 +12,15 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -63,6 +66,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -107,6 +111,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -116,6 +121,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -152,6 +158,15 @@ fun SettingsScreen(
     var showBackupScreen by remember { mutableStateOf(false) }
     var showFontPicker by remember { mutableStateOf(false) }
     var showCategoryRules by remember { mutableStateOf(false) }
+    var expandedSubCategories by remember { mutableStateOf(emptySet<SettingsSubCategory>()) }
+
+    val toggleSubCategory: (SettingsSubCategory) -> Unit = { category ->
+        expandedSubCategories = if (category in expandedSubCategories) {
+            expandedSubCategories - category
+        } else {
+            expandedSubCategories + category
+        }
+    }
 
     LaunchedEffect(visible) {
         if (!visible) {
@@ -162,6 +177,7 @@ fun SettingsScreen(
             showBackupScreen = false
             showFontPicker = false
             showCategoryRules = false
+            expandedSubCategories = emptySet()
         }
     }
 
@@ -400,310 +416,341 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Section: Database Katalog & Pelanggan
-                Text(
-                    "DATABASE & KATALOG",
-                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-                    color = TextMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SettingsItem(
-                        icon = Icons.Default.Inventory2,
-                        title = "Database & Master Produk",
-                        subtitle = "Kelola daftar barang, kategori, SKU & harga standar",
-                        onClick = { showProductMaster = true }
-                    )
-
-                    SettingsItem(
-                        icon = Icons.Default.People,
-                        title = "Database Kontak Pelanggan",
-                        subtitle = "Kelola kontak pelanggan, nomor HP & alamat tersimpan",
-                        onClick = { showCustomerMaster = true }
-                    )
-
-                    val categoryRules by viewModel.categoryRules.collectAsState()
-                    SettingsItem(
-                        icon = Icons.Default.Category,
-                        title = "Kategori Nota & Aturan Otomatis",
-                        subtitle = "${categoryRules.size} aturan aktif • Atur kata kunci (Tingwe, Umum) & terapkan ke nota lama",
-                        onClick = { showCategoryRules = true }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Section: Tampilan Beranda
+                // Collect live summary states for sub-category headers
+                val categoryRules by viewModel.categoryRules.collectAsState()
                 val defaultDateFilter by viewModel.defaultDateFilter.collectAsState()
                 val viewOptions = listOf("Harian", "Bulanan", "Tahunan", "All Time")
-
-                Text(
-                    "TAMPILAN BERANDA",
-                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-                    color = TextMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = ProCardSurface),
-                    border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = AccentBlue.copy(alpha = 0.15f),
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Default.DateRange,
-                                        contentDescription = null,
-                                        tint = Color(0xFF7DE3FF),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Default Tampilan Riwayat",
-                                    style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.5.sp),
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = when (defaultDateFilter) {
-                                        "Harian" -> "Saat app dibuka langsung tampilkan nota Hari Ini"
-                                        "Bulanan" -> "Saat app dibuka langsung tampilkan nota Bulan Ini"
-                                        "Tahunan" -> "Saat app dibuka langsung tampilkan nota Tahun Ini"
-                                        else -> "Saat app dibuka tampilkan Semua Riwayat (All Time)"
-                                    },
-                                    style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
-                                    color = TextGray
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            viewOptions.forEach { option ->
-                                val isSelected = defaultDateFilter == option
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            viewModel.setDefaultDateFilter(option)
-                                            Toast.makeText(context, "Default tampilan diatur ke: $option", Toast.LENGTH_SHORT).show()
-                                        }
-                                        .testTag("default_view_${option.lowercase().replace(" ", "_")}"),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) AccentBlue else ProCardSurfaceLight,
-                                    border = BorderStroke(1.dp, if (isSelected) AccentBlue else ProBorder)
-                                ) {
-                                    Text(
-                                        text = option,
-                                        style = NotaTheme.typography.body.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 12.5.sp
-                                        ),
-                                        color = if (isSelected) Color.White else TextGray,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
                 val selectedFontId by viewModel.selectedFontId.collectAsState()
                 val downloadedFonts by viewModel.downloadedFonts.collectAsState()
                 val activeFontName = remember(selectedFontId, downloadedFonts) {
                     FontManager.getFontDisplayName(selectedFontId, downloadedFonts)
                 }
+                val quickNotifEnabled by viewModel.quickNotificationEnabled.collectAsState()
+                val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
+                val updateInfo by viewModel.updateInfo.collectAsState()
 
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    SettingsItem(
-                        icon = Icons.Default.TextFields,
-                        title = "Gaya Font Aplikasi",
-                        subtitle = "Aktif: $activeFontName • Pilih preset atau unduh font dari web",
-                        onClick = { showFontPicker = true }
-                    )
+                val quickNotifPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (granted) {
+                        viewModel.setQuickNotificationEnabled(true)
+                        Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.setQuickNotificationEnabled(false)
+                        Toast.makeText(context, "Izin notifikasi diperlukan untuk Notifikasi Pintas", Toast.LENGTH_SHORT).show()
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Section: Data & Cadangan
-                Text(
-                    "DATA & CADANGAN",
-                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-                    color = TextMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SettingsItem(
-                        icon = Icons.Default.CloudUpload,
-                        title = "Kelola Data & Cadangan",
-                        subtitle = "Auto-backup otomatis, ekspor file ZIP (lengkap gambar) & pulihkan data",
-                        onClick = { showBackupScreen = true }
-                    )
+                val toggleQuickNotif: (Boolean) -> Unit = { enable ->
+                    if (!enable) {
+                        viewModel.setQuickNotificationEnabled(false)
+                        Toast.makeText(context, "Notifikasi Pintas dimatikan", Toast.LENGTH_SHORT).show()
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !com.eco.nota.service.NotificationActionService.hasNotificationPermission(context)
+                    ) {
+                        quickNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        viewModel.setQuickNotificationEnabled(true)
+                        Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                val allExpanded = expandedSubCategories.size == SettingsSubCategory.entries.size
 
-                // Section: Perangkat & Informasi
-                Text(
-                    "PERANGKAT & APLIKASI",
-                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-                    color = TextMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val quickNotifEnabled by viewModel.quickNotificationEnabled.collectAsState()
-                    val quickNotifPermissionLauncher = rememberLauncherForActivityResult(
-                        contract = ActivityResultContracts.RequestPermission()
-                    ) { granted ->
-                        if (granted) {
-                            viewModel.setQuickNotificationEnabled(true)
-                            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
-                        } else {
-                            viewModel.setQuickNotificationEnabled(false)
-                            Toast.makeText(context, "Izin notifikasi diperlukan untuk Notifikasi Pintas", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-
-                    val toggleQuickNotif: (Boolean) -> Unit = { enable ->
-                        if (!enable) {
-                            viewModel.setQuickNotificationEnabled(false)
-                            Toast.makeText(context, "Notifikasi Pintas dimatikan", Toast.LENGTH_SHORT).show()
-                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !com.eco.nota.service.NotificationActionService.hasNotificationPermission(context)
-                        ) {
-                            quickNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            viewModel.setQuickNotificationEnabled(true)
-                            Toast.makeText(context, "Notifikasi Pintas aktif di bar notifikasi", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-
+                    Text(
+                        "KATEGORI PENGATURAN",
+                        style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
+                        color = TextMuted
+                    )
                     Surface(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { toggleQuickNotif(!quickNotifEnabled) }
-                            .testTag("settings_quick_notification_card"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = ProCardSurfaceLight,
-                        border = BorderStroke(
-                            1.dp,
-                            if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.55f) else ProBorder
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.18f) else NotaTheme.colors.brandPrimary.copy(alpha = 0.15f),
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (quickNotifEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                        contentDescription = "Notifikasi Pintas",
-                                        tint = if (quickNotifEnabled) AccentEmerald else NotaTheme.colors.brandPrimary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                            .clip(RoundedCornerShape(7.dp))
+                            .clickable {
+                                expandedSubCategories = if (allExpanded) {
+                                    emptySet()
+                                } else {
+                                    SettingsSubCategory.entries.toSet()
                                 }
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Notifikasi Pintas",
-                                    style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                                    color = Color.White
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (quickNotifEnabled) {
-                                        "Aktif • Pintasan + Buat Nota & Ambil Nota di bar notifikasi"
-                                    } else {
-                                        "Tampilkan pintasan cepat nota di bar notifikasi (cocok saat chat WhatsApp)"
-                                    },
-                                    style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
-                                    color = if (quickNotifEnabled) AccentEmerald else TextGray
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = quickNotifEnabled,
-                                onCheckedChange = toggleQuickNotif,
-                                modifier = Modifier.testTag("settings_quick_notification_switch"),
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = AccentEmerald,
-                                    uncheckedThumbColor = TextGray,
-                                    uncheckedTrackColor = ProBackground,
-                                    uncheckedBorderColor = ProBorder
-                                )
-                            )
-                        }
+                            .testTag("settings_toggle_all_categories"),
+                        shape = RoundedCornerShape(7.dp),
+                        color = ProCardSurfaceLight,
+                        border = BorderStroke(1.dp, ProBorder)
+                    ) {
+                        Text(
+                            text = if (allExpanded) "Tutup Semua" else "Buka Semua",
+                            style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                            color = Color(0xFF7DE3FF),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // 1. Sub-Kategori: Database & Katalog
+                    SettingsCategoryAccordion(
+                        title = "Database & Katalog",
+                        subtitle = "Produk, pelanggan & ${categoryRules.size} aturan kategori",
+                        icon = Icons.Default.Inventory2,
+                        accentColor = AccentCyan,
+                        expanded = SettingsSubCategory.DATABASE_CATALOG in expandedSubCategories,
+                        onToggle = { toggleSubCategory(SettingsSubCategory.DATABASE_CATALOG) },
+                        testTag = "settings_category_database_catalog"
+                    ) {
+                        SettingsItem(
+                            icon = Icons.Default.Inventory2,
+                            title = "Database & Master Produk",
+                            subtitle = "Kelola daftar barang, kategori, SKU & harga standar",
+                            onClick = { showProductMaster = true }
+                        )
+                        SettingsItem(
+                            icon = Icons.Default.People,
+                            title = "Database Kontak Pelanggan",
+                            subtitle = "Kelola kontak pelanggan, nomor HP & alamat tersimpan",
+                            onClick = { showCustomerMaster = true }
+                        )
+                        SettingsItem(
+                            icon = Icons.Default.Category,
+                            title = "Kategori Nota & Aturan Otomatis",
+                            subtitle = "${categoryRules.size} aturan aktif • Atur kata kunci (Tingwe, Umum) & terapkan ke nota lama",
+                            onClick = { showCategoryRules = true }
+                        )
                     }
 
-                    SettingsItem(
-                        icon = Icons.Default.Bluetooth,
-                        title = "Printer Thermal Bluetooth",
-                        subtitle = "Hubungkan printer kasir 58mm / 80mm",
-                        onClick = { Toast.makeText(viewModel.getApplication(), "Mencari printer thermal bluetooth...", Toast.LENGTH_SHORT).show() }
-                    )
-                    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
-                    val updateInfo by viewModel.updateInfo.collectAsState()
-                    SettingsItem(
-                        icon = Icons.Default.SystemUpdate,
-                        title = "Pembaruan Aplikasi (GitHub)",
-                        subtitle = if (isCheckingUpdate) "Sedang memeriksa pembaruan..." else if (updateInfo?.hasUpdate == true) "Versi baru ${updateInfo?.latestVersion} tersedia! Ketuk untuk perbarui" else "Versi ${viewModel.currentAppVersion} • Otomatis cek saat app dibuka",
-                        onClick = {
-                            viewModel.checkForUpdates(manual = true) { _, msg ->
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    // 2. Sub-Kategori: Tampilan & Gaya
+                    SettingsCategoryAccordion(
+                        title = "Tampilan & Gaya",
+                        subtitle = "Default: $defaultDateFilter • Font: $activeFontName",
+                        icon = Icons.Default.TextFields,
+                        accentColor = AccentPurple,
+                        expanded = SettingsSubCategory.DISPLAY_STYLE in expandedSubCategories,
+                        onToggle = { toggleSubCategory(SettingsSubCategory.DISPLAY_STYLE) },
+                        testTag = "settings_category_display_style"
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = ProCardSurfaceLight),
+                            border = BorderStroke(1.dp, com.eco.nota.ui.theme.CardBorderGradient)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = AccentBlue.copy(alpha = 0.15f),
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Default.DateRange,
+                                                contentDescription = null,
+                                                tint = Color(0xFF7DE3FF),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "Default Tampilan Riwayat",
+                                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.5.sp),
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = when (defaultDateFilter) {
+                                                "Harian" -> "Saat app dibuka langsung tampilkan nota Hari Ini"
+                                                "Bulanan" -> "Saat app dibuka langsung tampilkan nota Bulan Ini"
+                                                "Tahunan" -> "Saat app dibuka langsung tampilkan nota Tahun Ini"
+                                                else -> "Saat app dibuka tampilkan Semua Riwayat (All Time)"
+                                            },
+                                            style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                                            color = TextGray
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    viewOptions.forEach { option ->
+                                        val isSelected = defaultDateFilter == option
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    viewModel.setDefaultDateFilter(option)
+                                                    Toast.makeText(context, "Default tampilan diatur ke: $option", Toast.LENGTH_SHORT).show()
+                                                }
+                                                .testTag("default_view_${option.lowercase().replace(" ", "_")}"),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSelected) AccentBlue else ProCardSurface,
+                                            border = BorderStroke(1.dp, if (isSelected) AccentBlue else ProBorder)
+                                        ) {
+                                            Text(
+                                                text = option,
+                                                style = NotaTheme.typography.body.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    fontSize = 12.5.sp
+                                                ),
+                                                color = if (isSelected) Color.White else TextGray,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
-                    )
-                    SettingsItem(
-                        icon = Icons.Default.Info,
-                        title = "Tentang & Catatan Pembaruan",
-                        subtitle = "Versi ${viewModel.currentAppVersion} Pro • Lihat What's New & Info",
-                        onClick = { showAboutDialog = true }
-                    )
+
+                        SettingsItem(
+                            icon = Icons.Default.TextFields,
+                            title = "Gaya Font Aplikasi",
+                            subtitle = "Aktif: $activeFontName • Pilih preset atau unduh font dari web",
+                            onClick = { showFontPicker = true }
+                        )
+                    }
+
+                    // 3. Sub-Kategori: Data & Cadangan
+                    SettingsCategoryAccordion(
+                        title = "Data & Cadangan",
+                        subtitle = "Auto-backup ZIP (lengkap gambar), JSON & pulihkan data",
+                        icon = Icons.Default.CloudUpload,
+                        accentColor = AccentEmerald,
+                        expanded = SettingsSubCategory.DATA_BACKUP in expandedSubCategories,
+                        onToggle = { toggleSubCategory(SettingsSubCategory.DATA_BACKUP) },
+                        testTag = "settings_category_data_backup"
+                    ) {
+                        SettingsItem(
+                            icon = Icons.Default.CloudUpload,
+                            title = "Kelola Data & Cadangan",
+                            subtitle = "Auto-backup otomatis, ekspor file ZIP (lengkap gambar) & pulihkan data",
+                            onClick = { showBackupScreen = true }
+                        )
+                    }
+
+                    // 4. Sub-Kategori: Perangkat & Aplikasi
+                    SettingsCategoryAccordion(
+                        title = "Perangkat & Aplikasi",
+                        subtitle = "Notif Pintas ${if (quickNotifEnabled) "Aktif" else "Nonaktif"} • v${viewModel.currentAppVersion}",
+                        icon = Icons.Default.Settings,
+                        accentColor = AccentBlue,
+                        badgeText = if (updateInfo?.hasUpdate == true) "Update" else null,
+                        expanded = SettingsSubCategory.DEVICE_APP in expandedSubCategories,
+                        onToggle = { toggleSubCategory(SettingsSubCategory.DEVICE_APP) },
+                        testTag = "settings_category_device_app"
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { toggleQuickNotif(!quickNotifEnabled) }
+                                .testTag("settings_quick_notification_card"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = ProCardSurfaceLight,
+                            border = BorderStroke(
+                                1.dp,
+                                if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.55f) else ProBorder
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.18f) else NotaTheme.colors.brandPrimary.copy(alpha = 0.15f),
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (quickNotifEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                                            contentDescription = "Notifikasi Pintas",
+                                            tint = if (quickNotifEnabled) AccentEmerald else NotaTheme.colors.brandPrimary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Notifikasi Pintas",
+                                        style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                                        color = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (quickNotifEnabled) {
+                                            "Aktif • Pintasan + Buat Nota & Ambil Nota di bar notifikasi"
+                                        } else {
+                                            "Tampilkan pintasan cepat nota di bar notifikasi (cocok saat chat WhatsApp)"
+                                        },
+                                        style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                                        color = if (quickNotifEnabled) AccentEmerald else TextGray
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Switch(
+                                    checked = quickNotifEnabled,
+                                    onCheckedChange = toggleQuickNotif,
+                                    modifier = Modifier.testTag("settings_quick_notification_switch"),
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = AccentEmerald,
+                                        uncheckedThumbColor = TextGray,
+                                        uncheckedTrackColor = ProBackground,
+                                        uncheckedBorderColor = ProBorder
+                                    )
+                                )
+                            }
+                        }
+
+                        SettingsItem(
+                            icon = Icons.Default.Bluetooth,
+                            title = "Printer Thermal Bluetooth",
+                            subtitle = "Hubungkan printer kasir 58mm / 80mm",
+                            onClick = { Toast.makeText(viewModel.getApplication(), "Mencari printer thermal bluetooth...", Toast.LENGTH_SHORT).show() }
+                        )
+
+                        SettingsItem(
+                            icon = Icons.Default.SystemUpdate,
+                            title = "Pembaruan Aplikasi (GitHub)",
+                            subtitle = if (isCheckingUpdate) "Sedang memeriksa pembaruan..." else if (updateInfo?.hasUpdate == true) "Versi baru ${updateInfo?.latestVersion} tersedia! Ketuk untuk perbarui" else "Versi ${viewModel.currentAppVersion} • Otomatis cek saat app dibuka",
+                            onClick = {
+                                viewModel.checkForUpdates(manual = true) { _, msg ->
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+
+                        SettingsItem(
+                            icon = Icons.Default.Info,
+                            title = "Tentang & Catatan Pembaruan",
+                            subtitle = "Versi ${viewModel.currentAppVersion} Pro • Lihat What's New & Info",
+                            onClick = { showAboutDialog = true }
+                        )
+                    }
                 }
-                
-                Spacer(modifier = Modifier.height(30.dp))
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // Version Footer at bottom of Settings screen
                 Column(
@@ -754,6 +801,159 @@ fun SettingsScreen(
             viewModel = viewModel,
             onDismiss = { showCategoryRules = false }
         )
+    }
+}
+
+private enum class SettingsSubCategory {
+    DATABASE_CATALOG,
+    DISPLAY_STYLE,
+    DATA_BACKUP,
+    DEVICE_APP
+}
+
+@Composable
+private fun SettingsCategoryAccordion(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    testTag: String,
+    badgeText: String? = null,
+    content: @Composable () -> Unit
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "SettingsAccordionChevron"
+    )
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (expanded) accentColor.copy(alpha = 0.65f) else ProBorder
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 58.dp)
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = accentColor.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.38f)),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = title,
+                                tint = accentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                style = NotaTheme.typography.body.copy(
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!badgeText.isNullOrBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = AccentAmber.copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, AccentAmber.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        text = badgeText,
+                                        style = NotaTheme.typography.label.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = AccentAmber,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                            color = TextGray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = CircleShape,
+                    color = if (expanded) accentColor.copy(alpha = 0.18f) else ProCardSurfaceLight,
+                    border = BorderStroke(1.dp, if (expanded) accentColor.copy(alpha = 0.45f) else ProBorder),
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (expanded) "Tutup $title" else "Buka $title",
+                            tint = if (expanded) accentColor else TextGray,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .rotate(chevronRotation)
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(durationMillis = 220)) + fadeIn(tween(durationMillis = 200)),
+                exit = shrinkVertically(animationSpec = tween(durationMillis = 180)) + fadeOut(tween(durationMillis = 150))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = ProBorder.copy(alpha = 0.55f))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        content()
+                    }
+                }
+            }
+        }
     }
 }
 

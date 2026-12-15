@@ -102,6 +102,8 @@ import com.eco.nota.ui.theme.AccentAmber
 import com.eco.nota.ui.theme.AccentBlue
 import com.eco.nota.ui.theme.AccentCyan
 import com.eco.nota.ui.theme.AccentEmerald
+import com.eco.nota.ui.theme.AccentPurple
+import com.eco.nota.ui.theme.AccentRose
 import com.eco.nota.ui.theme.CardBorderGradient
 import com.eco.nota.ui.theme.NotaTheme
 import com.eco.nota.ui.theme.PrimaryGradient
@@ -146,12 +148,23 @@ fun HomeScreen(
     var expandedChecklistNotaIds by remember { mutableStateOf(setOf<String>()) }
     var isSalesChartExpanded by remember { mutableStateOf(false) }
     var chartMonthCount by remember { mutableIntStateOf(6) }
+    var selectedChartCategoryFilter by remember {
+        mutableStateOf(com.eco.nota.ui.components.CHART_FILTER_ALL_CATEGORIES)
+    }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
     val monthlySalesPoints = remember(notas, chartMonthCount) {
         buildMonthlySalesPoints(notas = notas, monthCount = chartMonthCount)
+    }
+
+    LaunchedEffect(selectedCategoryFilter) {
+        selectedChartCategoryFilter = if (selectedCategoryFilter == "Semua") {
+            com.eco.nota.ui.components.CHART_FILTER_ALL_CATEGORIES
+        } else {
+            selectedCategoryFilter
+        }
     }
 
     LaunchedEffect(defaultDateFilter) {
@@ -253,6 +266,14 @@ fun HomeScreen(
 
     val availableCategories = remember(categoryRules, notas) {
         NotaCategoryEngine.collectAvailableCategories(categoryRules, notas, emptyList())
+    }
+
+    val categoryMonthlySalesSeries = remember(notas, availableCategories, chartMonthCount) {
+        buildCategoryMonthlySalesSeries(
+            notas = notas,
+            categories = availableCategories,
+            monthCount = chartMonthCount
+        )
     }
 
     // Context notas menyesuaikan filter pembayaran bila difilter
@@ -460,11 +481,11 @@ fun HomeScreen(
                 // Compact Financial & Activity Summary Card (Fixed)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = ProCardSurface),
                     border = BorderStroke(1.dp, CardBorderGradient)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -472,12 +493,12 @@ fun HomeScreen(
                         ) {
                             Text(
                                 "RINGKASAN KEUANGAN",
-                                style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                                style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
                                 color = TextMuted
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Surface(
                                     modifier = Modifier
@@ -498,7 +519,7 @@ fun HomeScreen(
                                     )
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
@@ -506,11 +527,11 @@ fun HomeScreen(
                                             imageVector = Icons.Default.BarChart,
                                             contentDescription = "Grafik Bulanan",
                                             tint = if (isSalesChartExpanded) Color(0xFF93C5FD) else TextGray,
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(11.dp)
                                         )
                                         Text(
                                             text = "Grafik",
-                                            style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                            style = NotaTheme.typography.label.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
                                             color = if (isSalesChartExpanded) Color(0xFF93C5FD) else TextGray
                                         )
                                     }
@@ -522,15 +543,15 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         activeFilterBadge,
-                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                        style = NotaTheme.typography.label.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
                                         color = AccentEmerald,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -538,20 +559,20 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(omzetLabel, style = NotaTheme.typography.label.copy(fontSize = 10.5.sp), color = TextGray)
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(omzetLabel, style = NotaTheme.typography.label.copy(fontSize = 10.sp), color = TextGray)
+                                Spacer(modifier = Modifier.height(1.dp))
                                 Text(
                                     "Rp ${formatCurrency(totalOmzet)}",
-                                    style = NotaTheme.typography.title.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                                    style = NotaTheme.typography.title.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
                                     color = Color(0xFF10C48C)
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(tagihanLabel, style = NotaTheme.typography.label.copy(fontSize = 10.5.sp), color = TextGray)
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(tagihanLabel, style = NotaTheme.typography.label.copy(fontSize = 10.sp), color = TextGray)
+                                Spacer(modifier = Modifier.height(1.dp))
                                 Text(
                                     "Rp ${formatCurrency(totalPiutang)}",
-                                    style = NotaTheme.typography.title.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                                    style = NotaTheme.typography.title.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
                                     color = Color(0xFFFFB020)
                                 )
                             }
@@ -559,12 +580,12 @@ fun HomeScreen(
 
                         // Garis pemisah tipis
                         HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            thickness = 0.8.dp,
-                            color = ProBorder.copy(alpha = 0.65f)
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            thickness = 0.7.dp,
+                            color = ProBorder.copy(alpha = 0.6f)
                         )
 
-                        // 3 Kolom Sejajar: Nota Dibuat (Biru), Sudah Diambil (Hijau), Sudah Lunas (Kuning)
+                        // 3 Kolom Sejajar Padat: Nota Dibuat (Biru), Sudah Diambil (Hijau), Sudah Lunas (Kuning)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -576,21 +597,27 @@ fun HomeScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { selectedStatusFilter = "Semua" }
-                                    .padding(vertical = 2.dp),
+                                    .padding(vertical = 1.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
                                     text = "$countNotaDibuat",
-                                    style = NotaTheme.typography.heading.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                    style = NotaTheme.typography.heading.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
                                     color = Color(0xFF60A5FA)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Nota Dibuat",
-                                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp),
+                                    style = NotaTheme.typography.label.copy(fontSize = 9.5.sp),
                                     color = TextGray
                                 )
                             }
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(22.dp)
+                                    .background(ProBorder.copy(alpha = 0.5f))
+                            )
 
                             // 2. Sudah Diambil (Hijau)
                             Column(
@@ -600,21 +627,27 @@ fun HomeScreen(
                                     .clickable {
                                         selectedStatusFilter = if (selectedStatusFilter == "Sudah Diambil") "Semua" else "Sudah Diambil"
                                     }
-                                    .padding(vertical = 2.dp),
+                                    .padding(vertical = 1.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
                                     text = "$countSudahDiambil",
-                                    style = NotaTheme.typography.heading.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                    style = NotaTheme.typography.heading.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
                                     color = Color(0xFF10C48C)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Sudah Diambil",
-                                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp),
+                                    style = NotaTheme.typography.label.copy(fontSize = 9.5.sp),
                                     color = TextGray
                                 )
                             }
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(22.dp)
+                                    .background(ProBorder.copy(alpha = 0.5f))
+                            )
 
                             // 3. Sudah Lunas (Kuning)
                             Column(
@@ -624,18 +657,17 @@ fun HomeScreen(
                                     .clickable {
                                         selectedStatusFilter = if (selectedStatusFilter == "Lunas") "Semua" else "Lunas"
                                     }
-                                    .padding(vertical = 2.dp),
+                                    .padding(vertical = 1.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
                                     text = "$countSudahLunas",
-                                    style = NotaTheme.typography.heading.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                    style = NotaTheme.typography.heading.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
                                     color = Color(0xFFFFD166)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Sudah Lunas",
-                                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp),
+                                    style = NotaTheme.typography.label.copy(fontSize = 9.5.sp),
                                     color = TextGray
                                 )
                             }
@@ -643,8 +675,8 @@ fun HomeScreen(
 
                         if (categoryRevenueStats.isNotEmpty()) {
                             HorizontalDivider(
-                                modifier = Modifier.padding(top = 8.dp, bottom = 7.dp),
-                                thickness = 0.8.dp,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 5.dp),
+                                thickness = 0.7.dp,
                                 color = ProBorder.copy(alpha = 0.55f)
                             )
 
@@ -652,7 +684,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 categoryRevenueStats.forEach { stat ->
@@ -660,12 +692,12 @@ fun HomeScreen(
                                     val catColor = NotaCategoryEngine.getCategoryAccentColor(stat.category)
                                     Surface(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(9.dp))
+                                            .clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 selectedCategoryFilter = if (isCatSelected) "Semua" else stat.category
                                             }
                                             .testTag("summary_category_pill_${stat.category.lowercase().replace(" ", "_")}"),
-                                        shape = RoundedCornerShape(9.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = if (isCatSelected) catColor.copy(alpha = 0.2f) else ProCardSurfaceLight.copy(alpha = 0.72f),
                                         border = BorderStroke(
                                             width = if (isCatSelected) 1.3.dp else 1.dp,
@@ -673,19 +705,19 @@ fun HomeScreen(
                                         )
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(6.dp)
+                                                    .size(5.5.dp)
                                                     .background(catColor, CircleShape)
                                             )
                                             Text(
                                                 text = "${stat.category} (${stat.count})",
                                                 style = NotaTheme.typography.label.copy(
-                                                    fontSize = 10.5.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold
                                                 ),
                                                 color = if (isCatSelected) Color.White else TextGray
@@ -693,7 +725,7 @@ fun HomeScreen(
                                             Text(
                                                 text = "Rp ${formatCurrency(stat.omzetLunas)}",
                                                 style = NotaTheme.typography.label.copy(
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.5.sp,
                                                     fontWeight = FontWeight.Bold
                                                 ),
                                                 color = if (stat.omzetLunas > 0L) Color(0xFF10C48C) else catColor
@@ -1030,6 +1062,10 @@ fun HomeScreen(
                 item(key = "monthly_sales_chart") {
                     com.eco.nota.ui.components.MonthlySalesChartCard(
                         monthlyPoints = monthlySalesPoints,
+                        categorySeriesList = categoryMonthlySalesSeries,
+                        availableCategories = availableCategories,
+                        selectedChartFilter = selectedChartCategoryFilter,
+                        onSelectedChartFilterChange = { selectedChartCategoryFilter = it },
                         isExpanded = isSalesChartExpanded,
                         onToggleExpanded = { isSalesChartExpanded = !isSalesChartExpanded },
                         monthCount = chartMonthCount,
@@ -1121,18 +1157,18 @@ fun HomeHeader(totalNotas: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp),
+            .padding(top = 1.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             "Halo, Eko 👋",
-            style = NotaTheme.typography.title.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+            style = NotaTheme.typography.title.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
             color = Color.White
         )
         Text(
             "$totalNotas Transaksi",
-            style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+            style = NotaTheme.typography.label.copy(fontSize = 10.5.sp),
             color = TextMuted
         )
     }
@@ -1777,6 +1813,90 @@ private fun buildMonthlySalesPoints(
             notaCount = monthNotas.size
         )
     }
+}
+
+private fun buildCategoryMonthlySalesSeries(
+    notas: List<Nota>,
+    categories: List<String>,
+    monthCount: Int
+): List<com.eco.nota.ui.components.CategoryMonthlySalesSeries> {
+    val safeCount = monthCount.coerceIn(1, 12)
+    val idLocale = java.util.Locale("id", "ID")
+    val shortFormatter = java.text.SimpleDateFormat("MMM", idLocale)
+    val fullFormatter = java.text.SimpleDateFormat("MMM yyyy", idLocale)
+
+    val parsedByMonth = notas.mapNotNull { nota ->
+        val cal = parseNotaToCalendar(nota.date, nota.id) ?: return@mapNotNull null
+        val key = cal.get(java.util.Calendar.YEAR) to cal.get(java.util.Calendar.MONTH)
+        key to nota
+    }.groupBy(
+        keySelector = { it.first },
+        valueTransform = { it.second }
+    )
+
+    val anchor = java.util.Calendar.getInstance()
+    val monthBuckets = (safeCount - 1 downTo 0).map { offsetBack ->
+        val cal = (anchor.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            add(java.util.Calendar.MONTH, -offsetBack)
+        }
+        Triple(
+            cal.get(java.util.Calendar.YEAR) to cal.get(java.util.Calendar.MONTH),
+            shortFormatter.format(cal.time).replace(".", ""),
+            fullFormatter.format(cal.time).replace(".", "")
+        )
+    }
+
+    val distinctPalette = listOf(
+        AccentCyan,
+        AccentPurple,
+        AccentEmerald,
+        AccentAmber,
+        AccentBlue,
+        AccentRose,
+        Color(0xFF38BDF8),
+        Color(0xFFF472B6),
+        Color(0xFFA3E635)
+    )
+    val usedColors = mutableSetOf<Color>()
+
+    return categories.map { category ->
+        val baseColor = NotaCategoryEngine.getCategoryAccentColor(category)
+        val chartColor = if (usedColors.add(baseColor)) {
+            baseColor
+        } else {
+            distinctPalette.firstOrNull { usedColors.add(it) } ?: baseColor
+        }
+
+        val points = monthBuckets.map { (key, shortLabel, fullLabel) ->
+            val catMonthNotas = parsedByMonth[key]
+                .orEmpty()
+                .filter { it.resolvedCategory().equals(category, ignoreCase = true) }
+            val totalAmount = catMonthNotas.sumOf { it.calculateSubtotal() }
+            val lunasAmount = catMonthNotas
+                .filter { it.status.equals("Lunas", ignoreCase = true) }
+                .sumOf { it.calculateSubtotal() }
+            com.eco.nota.ui.components.MonthlySalesPoint(
+                shortLabel = shortLabel,
+                fullLabel = fullLabel,
+                totalAmount = totalAmount,
+                lunasAmount = lunasAmount,
+                notaCount = catMonthNotas.size
+            )
+        }
+
+        com.eco.nota.ui.components.CategoryMonthlySalesSeries(
+            category = category,
+            accentColor = chartColor,
+            monthlyPoints = points,
+            totalAmount = points.sumOf { it.totalAmount },
+            lunasAmount = points.sumOf { it.lunasAmount },
+            notaCount = points.sumOf { it.notaCount }
+        )
+    }.sortedWith(
+        compareByDescending<com.eco.nota.ui.components.CategoryMonthlySalesSeries> { it.totalAmount }
+            .thenBy { it.category.lowercase() }
+    )
 }
 
 internal fun parseNotaToCalendar(dateStr: String, notaId: String = ""): java.util.Calendar? {

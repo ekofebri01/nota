@@ -108,7 +108,9 @@ import com.eco.nota.ui.theme.AccentEmerald
 import com.eco.nota.ui.theme.AccentRose
 import com.eco.nota.ui.theme.NotaTheme
 import com.eco.nota.ui.theme.PrimaryGradient
+import com.eco.nota.ui.theme.ProBorder
 import com.eco.nota.ui.theme.ProCardSurface
+import com.eco.nota.ui.theme.ProCardSurfaceLight
 import com.eco.nota.ui.theme.TextGray
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -283,6 +285,7 @@ fun NotaApp(
                 topBar = {
                     MainAppBar(
                         title = "Nota Kasir",
+                        appVersion = viewModel.currentAppVersion,
                         onLogoClick = { showSideDrawer = true }
                     )
                 }
@@ -385,6 +388,7 @@ fun NotaApp(
 @Composable
 fun MainAppBar(
     title: String,
+    appVersion: String,
     onLogoClick: () -> Unit
 ) {
     Surface(
@@ -415,7 +419,7 @@ fun MainAppBar(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = Color(0xFF4C6FFF).copy(alpha = 0.2f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4C6FFF).copy(alpha = 0.4f)),
+                    border = BorderStroke(1.dp, Color(0xFF4C6FFF).copy(alpha = 0.4f)),
                     modifier = Modifier.size(30.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -445,6 +449,25 @@ fun MainAppBar(
                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                     )
                 }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = ProCardSurfaceLight,
+                border = BorderStroke(1.dp, ProBorder),
+                modifier = Modifier.testTag("topbar_app_version_badge")
+            ) {
+                Text(
+                    text = "v${appVersion.removePrefix("v")}",
+                    style = NotaTheme.typography.label.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = TextGray,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
             }
         }
     }

@@ -4,8 +4,10 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
-## [v1.9.5] — Pembaruan Aplikasi (2026-12-14)
-- feat(product): add batch update for products and floating menu panel
+## [v1.9.5] — Grafik Bulanan per Kategori, Pengaturan Lipat & UI Ringkas (2026-12-14)
+- **Grafik Penjualan Bulanan per Kategori**: Memperluas kartu Grafik Penjualan Bulanan dengan mode multi-batang dan multi-garis untuk setiap kategori nota, dilengkapi chip pemilih kategori (**Semua Kategori**, **Total**, dan tiap kategori), serta rincian omzet & kontribusi persentase per kategori.
+- **Pill Versi & Ringkasan Keuangan Proporsional**: Menampilkan versi aplikasi aktif di pojok kanan atas bar utama serta merapikan ukuran teks, jarak, dan pembatas kartu Ringkasan Keuangan agar lebih ringkas.
+- **Sub-Kategori Lipat di Pengaturan**: Mengelompokkan menu di jendela Pengaturan ke dalam 4 kartu sub-kategori lipat (*accordion*) dengan ringkasan status aktif serta tombol **Buka Semua / Tutup Semua**.
 
 ---
 

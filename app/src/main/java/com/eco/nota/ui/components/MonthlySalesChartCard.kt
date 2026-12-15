@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
@@ -42,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,15 +79,29 @@ import com.patrykandpatrick.vico.compose.style.ProvideChartStyle
 import com.patrykandpatrick.vico.core.axis.AxisItemPlacer
 import com.patrykandpatrick.vico.core.axis.AxisPosition
 import com.patrykandpatrick.vico.core.axis.formatter.AxisValueFormatter
+import com.patrykandpatrick.vico.core.chart.column.ColumnChart
 import com.patrykandpatrick.vico.core.component.shape.Shapes
 import com.patrykandpatrick.vico.core.entry.ChartEntryModel
 import com.patrykandpatrick.vico.core.entry.ChartEntryModelProducer
 import com.patrykandpatrick.vico.core.entry.entryOf
 import java.util.Locale
+import kotlin.math.roundToInt
+
+const val CHART_FILTER_ALL_CATEGORIES = "Semua"
+const val CHART_FILTER_TOTAL = "__TOTAL__"
 
 data class MonthlySalesPoint(
     val shortLabel: String,
     val fullLabel: String,
+    val totalAmount: Long,
+    val lunasAmount: Long,
+    val notaCount: Int
+)
+
+data class CategoryMonthlySalesSeries(
+    val category: String,
+    val accentColor: Color,
+    val monthlyPoints: List<MonthlySalesPoint>,
     val totalAmount: Long,
     val lunasAmount: Long,
     val notaCount: Int
@@ -99,6 +115,10 @@ enum class MonthlyChartType {
 @Composable
 fun MonthlySalesChartCard(
     monthlyPoints: List<MonthlySalesPoint>,
+    categorySeriesList: List<CategoryMonthlySalesSeries>,
+    availableCategories: List<String>,
+    selectedChartFilter: String,
+    onSelectedChartFilterChange: (String) -> Unit,
     isExpanded: Boolean,
     onToggleExpanded: () -> Unit,
     monthCount: Int,
@@ -107,31 +127,95 @@ fun MonthlySalesChartCard(
 ) {
     var chartType by remember { mutableStateOf(MonthlyChartType.BAR) }
 
-    val hasAnySales = remember(monthlyPoints) {
-        monthlyPoints.any { it.totalAmount > 0L }
+    val activeCategorySeries = remember(categorySeriesList) {
+        categorySeriesList.filter { it.totalAmount > 0L }
     }
-    val totalRangeSales = remember(monthlyPoints) {
-        monthlyPoints.sumOf { it.totalAmount }
+
+    val isAllCategoriesMode = selectedChartFilter == CHART_FILTER_ALL_CATEGORIES
+    val isTotalMode = selectedChartFilter == CHART_FILTER_TOTAL
+
+    val selectedSingleSeries = remember(categorySeriesList, selectedChartFilter) {
+        if (isAllCategoriesMode || isTotalMode) {
+            null
+        } else {
+            categorySeriesList.firstOrNull { it.category.equals(selectedChartFilter, ignoreCase = true) }
+        }
     }
-    val currentMonthPoint = monthlyPoints.lastOrNull()
-    val avgMonthlySales = remember(monthlyPoints, totalRangeSales) {
-        if (monthlyPoints.isEmpty()) 0L else totalRangeSales / monthlyPoints.size
+
+    // Points used for X-axis labels and single-series summaries
+    val displayedSinglePoints = remember(isTotalMode, selectedSingleSeries, monthlyPoints) {
+        when {
+            isTotalMode -> monthlyPoints
+            selectedSingleSeries != null -> selectedSingleSeries.monthlyPoints
+            else -> monthlyPoints
+        }
     }
-    val bestMonthPoint = remember(monthlyPoints) {
-        monthlyPoints.maxByOrNull { it.totalAmount }
+
+    // Series currently plotted on the chart
+    val plottedSeries = remember(
+        isAllCategoriesMode,
+        isTotalMode,
+        activeCategorySeries,
+        selectedSingleSeries,
+        monthlyPoints
+    ) {
+        when {
+            isAllCategoriesMode -> activeCategorySeries
+            isTotalMode -> listOf(
+                CategoryMonthlySalesSeries(
+                    category = "Total",
+                    accentColor = AccentCyan,
+                    monthlyPoints = monthlyPoints,
+                    totalAmount = monthlyPoints.sumOf { it.totalAmount },
+                    lunasAmount = monthlyPoints.sumOf { it.lunasAmount },
+                    notaCount = monthlyPoints.sumOf { it.notaCount }
+                )
+            )
+            selectedSingleSeries != null -> listOf(selectedSingleSeries)
+            else -> emptyList()
+        }
+    }
+
+    val hasAnySales = remember(plottedSeries) {
+        plottedSeries.any { series -> series.monthlyPoints.any { it.totalAmount > 0L } }
+    }
+
+    val totalRangeSales = remember(isAllCategoriesMode, activeCategorySeries, displayedSinglePoints) {
+        if (isAllCategoriesMode) {
+            activeCategorySeries.sumOf { it.totalAmount }
+        } else {
+            displayedSinglePoints.sumOf { it.totalAmount }
+        }
+    }
+
+    val currentMonthPoint = displayedSinglePoints.lastOrNull()
+    val avgMonthlySales = remember(displayedSinglePoints, totalRangeSales) {
+        if (displayedSinglePoints.isEmpty()) 0L else totalRangeSales / displayedSinglePoints.size
+    }
+    val bestMonthPoint = remember(displayedSinglePoints) {
+        displayedSinglePoints.maxByOrNull { it.totalAmount }
+    }
+    val topCategorySeries = remember(activeCategorySeries) {
+        activeCategorySeries.maxByOrNull { it.totalAmount }
     }
 
     val modelProducer = remember { ChartEntryModelProducer() }
-    LaunchedEffect(monthlyPoints) {
-        val entries = monthlyPoints.mapIndexed { index, point ->
-            entryOf(index.toFloat(), point.totalAmount.toFloat())
+    LaunchedEffect(plottedSeries, hasAnySales) {
+        if (!hasAnySales || plottedSeries.isEmpty()) {
+            modelProducer.setEntries(emptyList<com.patrykandpatrick.vico.core.entry.FloatEntry>())
+        } else {
+            val seriesEntries = plottedSeries.map { series ->
+                series.monthlyPoints.mapIndexed { index, point ->
+                    entryOf(index.toFloat(), point.totalAmount.toFloat())
+                }
+            }
+            modelProducer.setEntries(seriesEntries)
         }
-        modelProducer.setEntries(entries)
     }
 
     val bottomAxisFormatter = remember(monthlyPoints) {
         AxisValueFormatter<AxisPosition.Horizontal.Bottom> { value, _ ->
-            val idx = value.toInt()
+            val idx = value.roundToInt()
             monthlyPoints.getOrNull(idx)?.shortLabel ?: ""
         }
     }
@@ -142,6 +226,42 @@ fun MonthlySalesChartCard(
         }
     }
 
+    val headerSubtitle = remember(
+        isAllCategoriesMode,
+        isTotalMode,
+        selectedChartFilter,
+        currentMonthPoint,
+        activeCategorySeries,
+        monthCount
+    ) {
+        when {
+            isAllCategoriesMode -> {
+                val monthAmount = currentMonthPoint?.totalAmount ?: 0L
+                if (monthAmount > 0L && currentMonthPoint != null) {
+                    val catCount = activeCategorySeries.size
+                    "${currentMonthPoint.fullLabel}: Rp ${formatCurrency(monthAmount)} • $catCount kategori"
+                } else {
+                    "$monthCount bulan terakhir • Perbandingan kategori"
+                }
+            }
+            isTotalMode -> {
+                if (currentMonthPoint != null && currentMonthPoint.totalAmount > 0L) {
+                    "${currentMonthPoint.fullLabel}: Rp ${formatCurrency(currentMonthPoint.totalAmount)} (Total)"
+                } else {
+                    "$monthCount bulan terakhir • Total gabungan"
+                }
+            }
+            else -> {
+                val monthAmount = currentMonthPoint?.totalAmount ?: 0L
+                if (monthAmount > 0L && currentMonthPoint != null) {
+                    "$selectedChartFilter • ${currentMonthPoint.fullLabel}: Rp ${formatCurrency(monthAmount)}"
+                } else {
+                    "$selectedChartFilter • $monthCount bulan terakhir"
+                }
+            }
+        }
+    }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -149,7 +269,7 @@ fun MonthlySalesChartCard(
         border = BorderStroke(1.dp, CardBorderGradient)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Collapsible Header (always accessible, minimum 48dp touch height)
+            // Collapsible Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -198,11 +318,7 @@ fun MonthlySalesChartCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (currentMonthPoint != null && currentMonthPoint.totalAmount > 0L) {
-                                "${currentMonthPoint.fullLabel}: Rp ${formatCurrency(currentMonthPoint.totalAmount)}"
-                            } else {
-                                "$monthCount bulan terakhir • Ketuk untuk lihat grafik"
-                            },
+                            text = headerSubtitle,
                             style = NotaTheme.typography.label.copy(fontSize = 11.sp),
                             color = TextGray,
                             maxLines = 1,
@@ -258,13 +374,12 @@ fun MonthlySalesChartCard(
                 ) {
                     HorizontalDivider(color = ProBorder.copy(alpha = 0.6f))
 
-                    // Chart Controls: Batang/Garis & 6 Bln/12 Bln
+                    // Row 1 Controls: Batang/Garis & 6 Bln/12 Bln
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Chart type toggle
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ChartToggleChip(
                                 label = "Batang",
@@ -282,7 +397,6 @@ fun MonthlySalesChartCard(
                             )
                         }
 
-                        // Range toggle (6 Bln / 12 Bln)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             RangeChip(
                                 label = "6 Bln",
@@ -299,7 +413,50 @@ fun MonthlySalesChartCard(
                         }
                     }
 
-                    if (!hasAnySales) {
+                    // Row 2 Controls: Category Filter Chips (Semua Kategori, Total, + tiap kategori)
+                    val colorByCategory = remember(categorySeriesList) {
+                        categorySeriesList.associate { it.category.lowercase() to it.accentColor }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CategoryChartChip(
+                            label = "Semua Kategori",
+                            dotColor = null,
+                            accentColor = AccentCyan,
+                            selected = isAllCategoriesMode,
+                            onClick = { onSelectedChartFilterChange(CHART_FILTER_ALL_CATEGORIES) },
+                            testTag = "chart_category_all"
+                        )
+                        CategoryChartChip(
+                            label = "Total",
+                            dotColor = null,
+                            accentColor = AccentBlue,
+                            selected = isTotalMode,
+                            onClick = { onSelectedChartFilterChange(CHART_FILTER_TOTAL) },
+                            testTag = "chart_category_total"
+                        )
+                        availableCategories.forEach { catName ->
+                            val isSelected = !isAllCategoriesMode &&
+                                !isTotalMode &&
+                                selectedChartFilter.equals(catName, ignoreCase = true)
+                            val accent = colorByCategory[catName.lowercase()] ?: AccentCyan
+                            CategoryChartChip(
+                                label = catName,
+                                dotColor = accent,
+                                accentColor = accent,
+                                selected = isSelected,
+                                onClick = { onSelectedChartFilterChange(catName) },
+                                testTag = "chart_category_${catName.lowercase().replace(" ", "_")}"
+                            )
+                        }
+                    }
+
+                    if (!hasAnySales || plottedSeries.isEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = ProCardSurfaceLight.copy(alpha = 0.5f),
@@ -320,7 +477,11 @@ fun MonthlySalesChartCard(
                                     modifier = Modifier.size(30.dp)
                                 )
                                 Text(
-                                    text = "Belum ada penjualan di $monthCount bulan terakhir",
+                                    text = if (!isAllCategoriesMode && !isTotalMode) {
+                                        "Belum ada penjualan kategori $selectedChartFilter di $monthCount bulan terakhir"
+                                    } else {
+                                        "Belum ada penjualan di $monthCount bulan terakhir"
+                                    },
                                     style = NotaTheme.typography.body.copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -328,7 +489,7 @@ fun MonthlySalesChartCard(
                                     color = Color.White
                                 )
                                 Text(
-                                    text = "Grafik bulanan otomatis terisi saat nota transaksi dibuat.",
+                                    text = "Grafik bulanan per kategori otomatis terisi saat nota transaksi dibuat.",
                                     style = NotaTheme.typography.label.copy(fontSize = 11.sp),
                                     color = TextGray
                                 )
@@ -373,33 +534,77 @@ fun MonthlySalesChartCard(
                                     tick = null,
                                     valueFormatter = bottomAxisFormatter
                                 )
+
+                                val seriesCount = plottedSeries.size.coerceAtLeast(1)
                                 val scrollSpec = rememberChartScrollSpec<ChartEntryModel>(
-                                    isScrollEnabled = monthCount > 6
+                                    isScrollEnabled = monthCount > 6 || (seriesCount >= 3 && monthCount >= 6)
                                 )
 
-                                val barColumn = lineComponent(
-                                    color = AccentCyan,
-                                    thickness = if (monthCount > 6) 14.dp else 20.dp,
-                                    shape = Shapes.roundedCornerShape(
-                                        topLeftPercent = 35,
-                                        topRightPercent = 35
-                                    ),
-                                    dynamicShader = Brush.verticalGradient(
-                                        listOf(AccentCyan, AccentBlue)
-                                    ).toDynamicShader()
-                                )
+                                val barThickness = when {
+                                    seriesCount <= 1 -> if (monthCount > 6) 14.dp else 20.dp
+                                    seriesCount == 2 -> if (monthCount > 6) 9.dp else 12.dp
+                                    seriesCount == 3 -> 8.dp
+                                    else -> 6.dp
+                                }
+
+                                val columns = plottedSeries.map { series ->
+                                    val shaderBrush = if (seriesCount == 1 && isTotalMode) {
+                                        Brush.verticalGradient(listOf(AccentCyan, AccentBlue))
+                                    } else {
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                series.accentColor,
+                                                series.accentColor.copy(alpha = 0.65f)
+                                            )
+                                        )
+                                    }
+                                    lineComponent(
+                                        color = series.accentColor,
+                                        thickness = barThickness,
+                                        shape = Shapes.roundedCornerShape(
+                                            topLeftPercent = 35,
+                                            topRightPercent = 35
+                                        ),
+                                        dynamicShader = shaderBrush.toDynamicShader()
+                                    )
+                                }
+
+                                val lines = plottedSeries.map { series ->
+                                    lineSpec(
+                                        lineColor = series.accentColor,
+                                        lineThickness = 2.5.dp,
+                                        lineBackgroundShader = if (seriesCount == 1) {
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    series.accentColor.copy(alpha = 0.36f),
+                                                    series.accentColor.copy(alpha = 0.03f)
+                                                )
+                                            ).toDynamicShader()
+                                        } else {
+                                            null
+                                        },
+                                        point = lineComponent(
+                                            color = series.accentColor,
+                                            thickness = if (seriesCount == 1) 7.dp else 6.dp,
+                                            shape = Shapes.pillShape
+                                        ),
+                                        pointSize = if (seriesCount == 1) 7.dp else 6.dp
+                                    )
+                                }
 
                                 val chartModifier = Modifier
                                     .fillMaxWidth()
-                                    .height(185.dp)
+                                    .height(195.dp)
                                     .padding(horizontal = 10.dp, vertical = 10.dp)
                                     .testTag("monthly_sales_vico_chart")
 
                                 if (chartType == MonthlyChartType.BAR) {
                                     Chart(
                                         chart = columnChart(
-                                            columns = listOf(barColumn),
-                                            spacing = if (monthCount > 6) 12.dp else 18.dp
+                                            columns = columns,
+                                            spacing = if (monthCount > 6) 14.dp else 20.dp,
+                                            innerSpacing = if (seriesCount > 1) 3.dp else 0.dp,
+                                            mergeMode = ColumnChart.MergeMode.Grouped
                                         ),
                                         chartModelProducer = modelProducer,
                                         startAxis = startAxis,
@@ -410,24 +615,7 @@ fun MonthlySalesChartCard(
                                 } else {
                                     Chart(
                                         chart = lineChart(
-                                            lines = listOf(
-                                                lineSpec(
-                                                    lineColor = AccentCyan,
-                                                    lineThickness = 2.5.dp,
-                                                    lineBackgroundShader = Brush.verticalGradient(
-                                                        listOf(
-                                                            AccentCyan.copy(alpha = 0.38f),
-                                                            AccentBlue.copy(alpha = 0.04f)
-                                                        )
-                                                    ).toDynamicShader(),
-                                                    point = lineComponent(
-                                                        color = Color(0xFF7DE3FF),
-                                                        thickness = 7.dp,
-                                                        shape = Shapes.pillShape
-                                                    ),
-                                                    pointSize = 7.dp
-                                                )
-                                            ),
+                                            lines = lines,
                                             spacing = if (monthCount > 6) 36.dp else 46.dp
                                         ),
                                         chartModelProducer = modelProducer,
@@ -440,33 +628,218 @@ fun MonthlySalesChartCard(
                             }
                         }
 
-                        // Compact Summary Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ChartMetricPill(
-                                label = "Total $monthCount Bln",
-                                value = "Rp ${formatCompactRupiah(totalRangeSales)}",
-                                valueColor = Color(0xFF7DE3FF),
-                                modifier = Modifier.weight(1f)
-                            )
-                            ChartMetricPill(
-                                label = "Rata-rata/Bln",
-                                value = "Rp ${formatCompactRupiah(avgMonthlySales)}",
-                                valueColor = AccentEmerald,
-                                modifier = Modifier.weight(1f)
-                            )
-                            ChartMetricPill(
-                                label = bestMonthPoint?.let { "Tertinggi (${it.shortLabel})" } ?: "Tertinggi",
-                                value = bestMonthPoint?.let { "Rp ${formatCompactRupiah(it.totalAmount)}" } ?: "Rp 0",
-                                valueColor = AccentAmber,
-                                modifier = Modifier.weight(1f)
-                            )
+                        // Summary & Interactive Category Legend
+                        if (isAllCategoriesMode) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "RINCIAN TIAP KATEGORI ($monthCount BLN)",
+                                        style = NotaTheme.typography.label.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.6.sp
+                                        ),
+                                        color = TextMuted
+                                    )
+                                    Text(
+                                        text = "Ketuk kategori untuk fokus",
+                                        style = NotaTheme.typography.label.copy(fontSize = 10.sp),
+                                        color = TextMuted
+                                    )
+                                }
+
+                                activeCategorySeries.forEach { series ->
+                                    val sharePercent = if (totalRangeSales > 0L) {
+                                        ((series.totalAmount.toDouble() / totalRangeSales.toDouble()) * 100.0).roundToInt()
+                                    } else {
+                                        0
+                                    }
+                                    CategoryLegendRow(
+                                        series = series,
+                                        sharePercent = sharePercent,
+                                        onClick = { onSelectedChartFilterChange(series.category) }
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ChartMetricPill(
+                                    label = "Total $monthCount Bln",
+                                    value = "Rp ${formatCompactRupiah(totalRangeSales)}",
+                                    valueColor = Color(0xFF7DE3FF),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ChartMetricPill(
+                                    label = "Kategori Terlaris",
+                                    value = topCategorySeries?.category ?: "-",
+                                    valueColor = topCategorySeries?.accentColor ?: AccentEmerald,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ChartMetricPill(
+                                    label = bestMonthPoint?.let { "Tertinggi (${it.shortLabel})" } ?: "Tertinggi",
+                                    value = bestMonthPoint?.let { "Rp ${formatCompactRupiah(it.totalAmount)}" } ?: "Rp 0",
+                                    valueColor = AccentAmber,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        } else {
+                            val accent = selectedSingleSeries?.accentColor ?: Color(0xFF7DE3FF)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ChartMetricPill(
+                                    label = if (isTotalMode) "Total $monthCount Bln" else "Total ${selectedSingleSeries?.category ?: selectedChartFilter}",
+                                    value = "Rp ${formatCompactRupiah(totalRangeSales)}",
+                                    valueColor = accent,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ChartMetricPill(
+                                    label = "Rata-rata/Bln",
+                                    value = "Rp ${formatCompactRupiah(avgMonthlySales)}",
+                                    valueColor = AccentEmerald,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ChartMetricPill(
+                                    label = bestMonthPoint?.let { "Tertinggi (${it.shortLabel})" } ?: "Tertinggi",
+                                    value = bestMonthPoint?.let { "Rp ${formatCompactRupiah(it.totalAmount)}" } ?: "Rp 0",
+                                    valueColor = AccentAmber,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CategoryLegendRow(
+    series: CategoryMonthlySalesSeries,
+    sharePercent: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .testTag("chart_legend_${series.category.lowercase().replace(" ", "_")}"),
+        shape = RoundedCornerShape(10.dp),
+        color = ProCardSurfaceLight.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, series.accentColor.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(series.accentColor, CircleShape)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = series.category,
+                        style = NotaTheme.typography.body.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${series.notaCount} nota • Porsi $sharePercent%",
+                        style = NotaTheme.typography.label.copy(fontSize = 10.sp),
+                        color = TextGray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "Rp ${formatCurrency(series.totalAmount)}",
+                    style = NotaTheme.typography.body.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = series.accentColor,
+                    maxLines = 1
+                )
+                Text(
+                    text = "Lunas: Rp ${formatCompactRupiah(series.lunasAmount)}",
+                    style = NotaTheme.typography.label.copy(fontSize = 9.5.sp),
+                    color = AccentEmerald,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryChartChip(
+    label: String,
+    dotColor: Color?,
+    accentColor: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        modifier = Modifier
+            .heightIn(min = 34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) accentColor.copy(alpha = 0.22f) else ProCardSurfaceLight,
+        border = BorderStroke(1.dp, if (selected) accentColor else ProBorder)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (dotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(dotColor, CircleShape)
+                )
+            }
+            Text(
+                text = label,
+                style = NotaTheme.typography.label.copy(
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = if (selected) Color.White else TextGray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

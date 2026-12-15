@@ -2,8 +2,8 @@
   {
     "version": "1.9.5",
     "icon": "new_releases",
-    "title": "Pembaruan Aplikasi (v1.9.5)",
-    "description": "feat(product): add batch update for products and floating menu panel."
+    "title": "Grafik Bulanan per Kategori, Pengaturan Lipat & UI Ringkas (v1.9.5)",
+    "description": "Menghadirkan grafik penjualan bulanan per kategori (multi-batang & multi-garis lengkap dengan chip kategori dan rincian omzet), tampilan pill versi aplikasi di pojok kanan atas, kartu Ringkasan Keuangan yang lebih proporsional, serta pengelompokan menu Pengaturan menjadi sub-kategori lipat (accordion)."
   },
   {
     "version": "1.9.4",
