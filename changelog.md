@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.16] — Pembaruan Aplikasi (2026-12-16)
+- ci: remove redundant APK fingerprint step in release workflow
+
+---
+
 ## [v1.9.15] — Pembaruan Aplikasi (2026-12-16)
 - ci: fix apksigner path resolution in workflows
 - ci: optimize Android build workflows and artifacts

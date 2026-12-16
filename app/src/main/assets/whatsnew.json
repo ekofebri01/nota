@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.16",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.16)",
+    "description": "ci: remove redundant APK fingerprint step in release workflow."
+  },
+  {
     "version": "1.9.15",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.15)",
