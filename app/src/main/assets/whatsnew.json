@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.14",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.14)",
+    "description": "feat(ui): add customer and product editor pages to notebook."
+  },
+  {
     "version": "1.9.13",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.13)",

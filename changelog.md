@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.14] — Pembaruan Aplikasi (2026-12-16)
+- feat(ui): add customer and product editor pages to notebook
+
+---
+
 ## [v1.9.13] — Pembaruan Aplikasi (2026-12-15)
 - feat(shortcuts): add quick overlay activity and app shortcuts support
 
