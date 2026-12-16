@@ -119,12 +119,6 @@ jobs:
       - name: Build Release APK
         run: gradle assembleRelease --no-daemon
 
-      - name: Print APK SHA-256 Fingerprint
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
-
       - name: Sign & verify APK (use Upload Key secret if configured)
         id: apk_output
         env:
@@ -161,6 +155,7 @@ jobs:
           fi
 
           if [ -n "$APKSIGNER" ]; then
+            echo "=== Final APK Certificate & SHA-256 Fingerprint ==="
             "$APKSIGNER" verify --print-certs "$OUT_APK"
           fi
           ls -lh "$OUT_APK"
