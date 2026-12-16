@@ -68,6 +68,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Verify Android SDK & accept licenses
         run: |
@@ -89,6 +90,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.9.3'
+          cache-disabled: true
 
       - name: Prepare build keystore
         run: |
@@ -116,6 +118,9 @@ jobs:
 
       - name: Build Release APK
         run: gradle assembleRelease --no-daemon
+
+      - name: Print APK SHA-256 Fingerprint
+        run: $ANDROID_HOME/build-tools/*/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Sign & verify APK (use Upload Key secret if configured)
         id: apk_output
@@ -202,4 +207,4 @@ jobs:
         with:
           name: Nota-Kasir-Pro-${{ steps.release_prep.outputs.tag }}
           path: ${{ steps.apk_output.outputs.apk_file }}
-          retention-days: 30
+          retention-days: 7
