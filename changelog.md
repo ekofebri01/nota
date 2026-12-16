@@ -4,6 +4,12 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.15] — Pembaruan Aplikasi (2026-12-16)
+- ci: fix apksigner path resolution in workflows
+- ci: optimize Android build workflows and artifacts
+
+---
+
 ## [v1.9.14] — Pembaruan Aplikasi (2026-12-16)
 - feat(ui): add customer and product editor pages to notebook
 

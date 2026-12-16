@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.15",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.15)",
+    "description": "ci: fix apksigner path resolution in workflows; ci: optimize Android build workflows and artifacts."
+  },
+  {
     "version": "1.9.14",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.14)",
