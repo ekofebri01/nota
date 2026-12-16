@@ -81,6 +81,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ekofebri.nota.models.Customer
 import com.ekofebri.nota.models.NotaViewModel
+import com.ekofebri.nota.ui.components.DarkSpiralNotebookModalOverlay
 import com.ekofebri.nota.ui.components.FloatingWindowOverlay
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentEmerald
@@ -100,7 +101,8 @@ fun CustomerMasterScreen(
     viewModel: NotaViewModel,
     onDismiss: () -> Unit,
     onSelectCustomer: ((Customer) -> Unit)? = null,
-    embeddedInNotebook: Boolean = false
+    embeddedInNotebook: Boolean = false,
+    onOpenCustomerEditor: ((Customer?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val customers by viewModel.customers.collectAsState()
@@ -111,6 +113,15 @@ fun CustomerMasterScreen(
     var customerToEdit by remember { mutableStateOf<Customer?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var customerToDelete by remember { mutableStateOf<Customer?>(null) }
+
+    val openCustomerEditor: (Customer?) -> Unit = { customer ->
+        if (onOpenCustomerEditor != null) {
+            onOpenCustomerEditor(customer)
+        } else {
+            customerToEdit = customer
+            showAddDialog = true
+        }
+    }
 
     BackHandler(enabled = !embeddedInNotebook && visible && !showAddDialog && customerToEdit == null && customerToDelete == null) {
         onDismiss()
@@ -386,7 +397,7 @@ fun CustomerMasterScreen(
 
                             if (searchQuery.isEmpty()) {
                                 Button(
-                                    onClick = { showAddDialog = true },
+                                    onClick = { openCustomerEditor(null) },
                                     colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth().height(42.dp)
@@ -411,10 +422,10 @@ fun CustomerMasterScreen(
                                 if (onSelectCustomer != null) {
                                     onSelectCustomer(customer)
                                 } else {
-                                    customerToEdit = customer
+                                    openCustomerEditor(customer)
                                 }
                             },
-                            onEditClick = { customerToEdit = customer },
+                            onEditClick = { openCustomerEditor(customer) },
                             onDeleteClick = { customerToDelete = customer }
                         )
                     }
@@ -427,7 +438,7 @@ fun CustomerMasterScreen(
             }
 
             FloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = { openCustomerEditor(null) },
                 containerColor = AccentBlue,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(16.dp),
@@ -666,18 +677,16 @@ fun CustomerFormDialog(
                 onDismissRequest = onDismiss,
                 properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
             ) {
-                FloatingWindowOverlay(
+                DarkSpiralNotebookModalOverlay(
                     visible = true,
                     onDismiss = onDismiss,
-                    maxWidth = 540.dp,
-                    heightFraction = 0.88f,
-                    fillMaxHeight = false,
                     dismissOnClickOutside = false,
                     windowTestTag = "customer_form_floating_window"
                 ) {
                     key(sessionState.count, cachedCustomer?.id) {
                         CustomerFormBody(
                             initialCustomer = cachedCustomer,
+                            embeddedInNotebook = false,
                             onDismiss = onDismiss,
                             onSave = onSave
                         )
@@ -692,18 +701,16 @@ fun CustomerFormDialog(
         onDismiss()
     }
 
-    FloatingWindowOverlay(
+    DarkSpiralNotebookModalOverlay(
         visible = visible,
         onDismiss = onDismiss,
-        maxWidth = 540.dp,
-        heightFraction = 0.88f,
-        fillMaxHeight = false,
         dismissOnClickOutside = false,
         windowTestTag = "customer_form_floating_window"
     ) {
         key(sessionState.count, cachedCustomer?.id) {
             CustomerFormBody(
                 initialCustomer = cachedCustomer,
+                embeddedInNotebook = false,
                 onDismiss = onDismiss,
                 onSave = onSave
             )
@@ -712,8 +719,9 @@ fun CustomerFormDialog(
 }
 
 @Composable
-private fun CustomerFormBody(
+internal fun CustomerFormBody(
     initialCustomer: Customer? = null,
+    embeddedInNotebook: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (Customer) -> Unit
 ) {
@@ -754,53 +762,55 @@ private fun CustomerFormBody(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Pinned Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(ProCardSurface.copy(alpha = 0.78f))
-                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AccentBlue.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (initialCustomer != null) Icons.Default.Edit else Icons.Default.Add,
-                            contentDescription = null,
-                            tint = Color(0xFF7DE3FF),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = if (initialCustomer != null) "Edit Pelanggan" else "Tambah Pelanggan Baru",
-                    style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
-                    color = Color.White
-                )
-            }
-
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(48.dp)
+    Column(modifier = if (embeddedInNotebook) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+        if (!embeddedInNotebook) {
+            // Pinned Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ProCardSurface.copy(alpha = 0.60f))
+                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(20.dp))
-            }
-        }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AccentBlue.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (initialCustomer != null) Icons.Default.Edit else Icons.Default.Add,
+                                contentDescription = null,
+                                tint = Color(0xFF7DE3FF),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (initialCustomer != null) "Edit Pelanggan" else "Tambah Pelanggan Baru",
+                        style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
+                        color = Color.White
+                    )
+                }
 
-        HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(20.dp))
+                }
+            }
+
+            HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+        }
 
         // Scrollable Middle Form
         Column(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .weight(1f, fill = embeddedInNotebook)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -904,7 +914,7 @@ private fun CustomerFormBody(
         HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = ProCardSurface.copy(alpha = 0.96f)
+            color = ProCardSurface.copy(alpha = 0.85f)
         ) {
             Row(
                 modifier = Modifier

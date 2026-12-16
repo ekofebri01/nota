@@ -78,6 +78,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.models.Product
+import com.ekofebri.nota.ui.components.DarkSpiralNotebookModalOverlay
 import com.ekofebri.nota.ui.components.FloatingWindowOverlay
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentEmerald
@@ -107,7 +108,8 @@ fun ProductMasterScreen(
     viewModel: NotaViewModel,
     onDismiss: () -> Unit,
     onSelectProduct: ((Product) -> Unit)? = null,
-    embeddedInNotebook: Boolean = false
+    embeddedInNotebook: Boolean = false,
+    onOpenProductEditor: ((Product?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val products by viewModel.products.collectAsState()
@@ -120,6 +122,15 @@ fun ProductMasterScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var productToDelete by remember { mutableStateOf<Product?>(null) }
     var isImporting by remember { mutableStateOf(false) }
+
+    val openProductEditor: (Product?) -> Unit = { product ->
+        if (onOpenProductEditor != null) {
+            onOpenProductEditor(product)
+        } else {
+            productToEdit = product
+            showAddDialog = true
+        }
+    }
 
     var isBatchSelecting by remember { mutableStateOf(false) }
     val selectedProductIds = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
@@ -495,7 +506,7 @@ fun ProductMasterScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Button(
-                                        onClick = { showAddDialog = true },
+                                        onClick = { openProductEditor(null) },
                                         colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.fillMaxWidth().height(42.dp)
@@ -546,10 +557,10 @@ fun ProductMasterScreen(
                                 if (onSelectProduct != null) {
                                     onSelectProduct(product)
                                 } else {
-                                    productToEdit = product
+                                    openProductEditor(product)
                                 }
                             },
-                            onEditClick = { productToEdit = product },
+                            onEditClick = { openProductEditor(product) },
                             onDeleteClick = { productToDelete = product }
                         )
                     }
@@ -610,7 +621,7 @@ fun ProductMasterScreen(
             }
 
             FloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = { openProductEditor(null) },
                 containerColor = AccentBlue,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(16.dp),
@@ -1124,12 +1135,9 @@ fun ProductFormDialog(
                 onDismissRequest = onDismiss,
                 properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
             ) {
-                FloatingWindowOverlay(
+                DarkSpiralNotebookModalOverlay(
                     visible = true,
                     onDismiss = onDismiss,
-                    maxWidth = 540.dp,
-                    heightFraction = 0.88f,
-                    fillMaxHeight = false,
                     dismissOnClickOutside = false,
                     windowTestTag = "product_form_floating_window"
                 ) {
@@ -1137,6 +1145,7 @@ fun ProductFormDialog(
                         ProductFormBody(
                             initialProduct = cachedProduct,
                             existingCategories = existingCategories,
+                            embeddedInNotebook = false,
                             onDismiss = onDismiss,
                             onSave = onSave
                         )
@@ -1151,12 +1160,9 @@ fun ProductFormDialog(
         onDismiss()
     }
 
-    FloatingWindowOverlay(
+    DarkSpiralNotebookModalOverlay(
         visible = visible,
         onDismiss = onDismiss,
-        maxWidth = 540.dp,
-        heightFraction = 0.88f,
-        fillMaxHeight = false,
         dismissOnClickOutside = false,
         windowTestTag = "product_form_floating_window"
     ) {
@@ -1164,6 +1170,7 @@ fun ProductFormDialog(
             ProductFormBody(
                 initialProduct = cachedProduct,
                 existingCategories = existingCategories,
+                embeddedInNotebook = false,
                 onDismiss = onDismiss,
                 onSave = onSave
             )
@@ -1172,9 +1179,10 @@ fun ProductFormDialog(
 }
 
 @Composable
-private fun ProductFormBody(
+internal fun ProductFormBody(
     initialProduct: Product? = null,
     existingCategories: List<String> = emptyList(),
+    embeddedInNotebook: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (Product) -> Unit
 ) {
@@ -1198,53 +1206,55 @@ private fun ProductFormBody(
 
     val quickUnits = listOf("Pcs", "Pack", "Slop", "Bungkus", "Kg", "Box", "Botol", "Lusin", "Gram", "Unit", "Meter", "Porsi")
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Pinned Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(ProCardSurface.copy(alpha = 0.78f))
-                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AccentBlue.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (initialProduct != null) Icons.Default.Edit else Icons.Default.Add,
-                            contentDescription = null,
-                            tint = Color(0xFF7DE3FF),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = if (initialProduct != null) "Edit Produk" else "Tambah Produk Baru",
-                    style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
-                    color = Color.White
-                )
-            }
-
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(48.dp)
+    Column(modifier = if (embeddedInNotebook) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+        if (!embeddedInNotebook) {
+            // Pinned Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ProCardSurface.copy(alpha = 0.60f))
+                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(20.dp))
-            }
-        }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AccentBlue.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f)),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (initialProduct != null) Icons.Default.Edit else Icons.Default.Add,
+                                contentDescription = null,
+                                tint = Color(0xFF7DE3FF),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (initialProduct != null) "Edit Produk" else "Tambah Produk Baru",
+                        style = NotaTheme.typography.heading.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
+                        color = Color.White
+                    )
+                }
 
-        HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = TextGray, modifier = Modifier.size(20.dp))
+                }
+            }
+
+            HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
+        }
 
         // Scrollable Middle Form
         Column(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .weight(1f, fill = embeddedInNotebook)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1434,7 +1444,7 @@ private fun ProductFormBody(
         HorizontalDivider(color = ProBorder.copy(alpha = 0.7f))
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = ProCardSurface.copy(alpha = 0.96f)
+            color = ProCardSurface.copy(alpha = 0.85f)
         ) {
             Row(
                 modifier = Modifier

@@ -52,8 +52,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.ekofebri.nota.models.BusinessProfile
+import com.ekofebri.nota.models.Customer
 import com.ekofebri.nota.models.NotaViewModel
+import com.ekofebri.nota.models.Product
 import com.ekofebri.nota.ui.theme.ProBorder
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -64,7 +69,9 @@ import kotlin.math.roundToInt
 enum class NotebookPage(val title: String) {
     MAIN_MENU("Daftar Menu"),
     CUSTOMERS("Database Pelanggan"),
+    CUSTOMER_EDITOR("Edit Pelanggan"),
     PRODUCTS("Master Produk & Harga"),
+    PRODUCT_EDITOR("Edit Produk"),
     SETTINGS_INDEX("Pengaturan Aplikasi"),
     BUSINESS_PROFILE("Profil Bisnis"),
     CATEGORY_RULES("Kategori Nota & Aturan"),
@@ -100,6 +107,9 @@ fun SpiralNotebookDrawer(
     var flippingFrom by remember { mutableStateOf<NotebookPage?>(null) }
     var flippingTo by remember { mutableStateOf<NotebookPage?>(null) }
     var isForwardFlip by remember { mutableStateOf(true) }
+    var editingCustomer by remember { mutableStateOf<Customer?>(null) }
+    var editingProduct by remember { mutableStateOf<Product?>(null) }
+    var editorSessionKey by remember { mutableStateOf(0) }
     val flipProgress = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
@@ -109,6 +119,8 @@ fun SpiralNotebookDrawer(
             pageStack = listOf(NotebookPage.MAIN_MENU)
             flippingFrom = null
             flippingTo = null
+            editingCustomer = null
+            editingProduct = null
             flipProgress.snapTo(0f)
         }
     }
@@ -293,10 +305,34 @@ fun SpiralNotebookDrawer(
                         NotebookPage.CUSTOMERS -> NotebookCustomersPage(
                             viewModel = viewModel,
                             onBack = { flipBack() },
+                            onClose = onDismiss,
+                            onOpenCustomerEditor = { customer ->
+                                editingCustomer = customer
+                                editorSessionKey++
+                                flipToPage(NotebookPage.CUSTOMER_EDITOR)
+                            }
+                        )
+                        NotebookPage.CUSTOMER_EDITOR -> NotebookCustomerEditorPage(
+                            viewModel = viewModel,
+                            customerToEdit = editingCustomer,
+                            sessionKey = editorSessionKey,
+                            onBack = { flipBack() },
                             onClose = onDismiss
                         )
                         NotebookPage.PRODUCTS -> NotebookProductsPage(
                             viewModel = viewModel,
+                            onBack = { flipBack() },
+                            onClose = onDismiss,
+                            onOpenProductEditor = { product ->
+                                editingProduct = product
+                                editorSessionKey++
+                                flipToPage(NotebookPage.PRODUCT_EDITOR)
+                            }
+                        )
+                        NotebookPage.PRODUCT_EDITOR -> NotebookProductEditorPage(
+                            viewModel = viewModel,
+                            productToEdit = editingProduct,
+                            sessionKey = editorSessionKey,
                             onBack = { flipBack() },
                             onClose = onDismiss
                         )
@@ -497,13 +533,136 @@ fun SpiralNotebookDrawer(
 }
 
 /**
+ * Modal jendela melayang bergaya Dark Spiral Notebook untuk form edit/tambah
+ * saat dibuka di luar panel drawer utama (misalnya dari pemilih produk/pelanggan di Buat Nota).
+ */
+@OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)
+@Composable
+fun DarkSpiralNotebookModalOverlay(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = false,
+    windowTestTag: String? = null,
+    content: @Composable () -> Unit
+) {
+    val transitionState = remember { MutableTransitionState(false) }
+    transitionState.targetState = visible
+    if (!transitionState.currentState && !transitionState.targetState && transitionState.isIdle) {
+        return
+    }
+
+    val transition = rememberTransition(transitionState, label = "DarkNotebookModalTransition")
+    val animProgress by transition.animateFloat(
+        transitionSpec = {
+            if (targetState) {
+                tween(durationMillis = 300, easing = CubicBezierEasing(0.18f, 0.90f, 0.24f, 1.0f))
+            } else {
+                tween(durationMillis = 200, easing = CubicBezierEasing(0.36f, 0.04f, 0.20f, 1.0f))
+            }
+        },
+        label = "DarkNotebookModalProgress"
+    ) { isOpen ->
+        if (isOpen) 1f else 0f
+    }
+
+    val pageRightShape = RoundedCornerShape(
+        topStart = 8.dp,
+        bottomStart = 8.dp,
+        topEnd = 18.dp,
+        bottomEnd = 18.dp
+    )
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxWindowHeight = (maxHeight - 40.dp).coerceIn(360.dp, 680.dp)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.62f * animProgress))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = visible,
+                    onClick = { if (dismissOnClickOutside) onDismiss() }
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .systemBarsPadding()
+                .imePadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .fillMaxWidth()
+                .widthIn(max = 500.dp)
+                .heightIn(max = maxWindowHeight)
+                .graphicsLayer {
+                    val scale = 0.92f + 0.08f * animProgress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = animProgress.coerceIn(0f, 1f)
+                }
+                .let { if (windowTestTag != null) it.testTag(windowTestTag) else it }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            val spineOverhang = 12.dp
+
+            Surface(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(start = spineOverhang + 4.dp, top = 7.dp, bottom = 3.dp, end = 0.dp),
+                shape = pageRightShape,
+                color = NotebookPaperEdge2,
+                border = BorderStroke(1.dp, ProBorder.copy(alpha = 0.55f)),
+                shadowElevation = 18.dp
+            ) {}
+
+            Surface(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(start = spineOverhang + 2.dp, top = 4.dp, bottom = 5.dp, end = 4.dp),
+                shape = pageRightShape,
+                color = NotebookPaperEdge1,
+                border = BorderStroke(1.dp, ProBorder.copy(alpha = 0.7f)),
+                shadowElevation = 6.dp
+            ) {}
+
+            DarkNotebookPageSheet(
+                shape = pageRightShape,
+                fillMaxSize = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = spineOverhang, end = 8.dp, top = 2.dp, bottom = 7.dp)
+            ) {
+                content()
+            }
+
+            Box(modifier = Modifier.matchParentSize()) {
+                LeftSpiralSpineOverlay(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(38.dp)
+                        .fillMaxHeight()
+                        .padding(top = 8.dp, bottom = 12.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
  * Lembar kertas gelap bergaya Dark Notebook dengan garis catatan tipis,
  * garis margin kiri dekat spiral, serta bayangan lipatan jilid.
  */
 @Composable
-private fun DarkNotebookPageSheet(
+internal fun DarkNotebookPageSheet(
     shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
+    fillMaxSize: Boolean = true,
     content: @Composable () -> Unit
 ) {
     Surface(
@@ -514,8 +673,7 @@ private fun DarkNotebookPageSheet(
         shadowElevation = 10.dp
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
+            modifier = (if (fillMaxSize) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .clip(shape)
                 .drawBehind {
                     // Base dark notebook paper surface gradient
@@ -571,7 +729,7 @@ private fun DarkNotebookPageSheet(
  * Jilid spiral metalik di sisi kiri notebook lengkap dengan lubang kertas & kawat spiral ganda.
  */
 @Composable
-private fun LeftSpiralSpineOverlay(modifier: Modifier = Modifier) {
+internal fun LeftSpiralSpineOverlay(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val ringSpacing = 36.dp.toPx()
         val topBottomMargin = 24.dp.toPx()

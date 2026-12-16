@@ -64,13 +64,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.key
 import coil.compose.AsyncImage
 import com.ekofebri.nota.models.BusinessProfile
+import com.ekofebri.nota.models.Customer
 import com.ekofebri.nota.models.NotaViewModel
+import com.ekofebri.nota.models.Product
 import com.ekofebri.nota.ui.screens.AboutAppPageContent
 import com.ekofebri.nota.ui.screens.BackupRestorePageContent
 import com.ekofebri.nota.ui.screens.BusinessProfilePageContent
+import com.ekofebri.nota.ui.screens.CustomerFormBody
 import com.ekofebri.nota.ui.screens.CustomerMasterScreen
+import com.ekofebri.nota.ui.screens.ProductFormBody
 import com.ekofebri.nota.ui.screens.ProductMasterScreen
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
@@ -402,7 +407,8 @@ fun NotebookMainMenuPage(
 fun NotebookCustomersPage(
     viewModel: NotaViewModel,
     onBack: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onOpenCustomerEditor: (Customer?) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
@@ -415,8 +421,56 @@ fun NotebookCustomersPage(
                 visible = true,
                 viewModel = viewModel,
                 onDismiss = onBack,
-                embeddedInNotebook = true
+                embeddedInNotebook = true,
+                onOpenCustomerEditor = onOpenCustomerEditor
             )
+        }
+    }
+}
+
+/**
+ * Lembar Edit / Tambah Pelanggan langsung di dalam notebook (efek 3D balik halaman).
+ */
+@Composable
+fun NotebookCustomerEditorPage(
+    viewModel: NotaViewModel,
+    customerToEdit: Customer?,
+    sessionKey: Int,
+    onBack: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    Column(modifier = Modifier.fillMaxSize()) {
+        NotebookPageHeader(
+            title = if (customerToEdit != null) "Edit Pelanggan" else "Tambah Pelanggan Baru",
+            onBack = onBack,
+            onClose = onClose
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            key(sessionKey, customerToEdit?.id) {
+                CustomerFormBody(
+                    initialCustomer = customerToEdit,
+                    embeddedInNotebook = true,
+                    onDismiss = onBack,
+                    onSave = { savedCustomer ->
+                        val isEditing = customerToEdit != null
+                        viewModel.saveCustomer(savedCustomer) { success, message ->
+                            Toast.makeText(
+                                context,
+                                if (success) {
+                                    if (isEditing) "Pelanggan berhasil diperbarui" else "Pelanggan berhasil ditambahkan"
+                                } else {
+                                    message
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            if (success) {
+                                onBack()
+                            }
+                        }
+                    }
+                )
+            }
         }
     }
 }
@@ -428,7 +482,8 @@ fun NotebookCustomersPage(
 fun NotebookProductsPage(
     viewModel: NotaViewModel,
     onBack: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onOpenProductEditor: (Product?) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         NotebookPageHeader(
@@ -441,8 +496,62 @@ fun NotebookProductsPage(
                 visible = true,
                 viewModel = viewModel,
                 onDismiss = onBack,
-                embeddedInNotebook = true
+                embeddedInNotebook = true,
+                onOpenProductEditor = onOpenProductEditor
             )
+        }
+    }
+}
+
+/**
+ * Lembar Edit / Tambah Produk langsung di dalam notebook (efek 3D balik halaman).
+ */
+@Composable
+fun NotebookProductEditorPage(
+    viewModel: NotaViewModel,
+    productToEdit: Product?,
+    sessionKey: Int,
+    onBack: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val products by viewModel.products.collectAsState()
+    val existingCategories = remember(products) {
+        products.map { it.category.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        NotebookPageHeader(
+            title = if (productToEdit != null) "Edit Produk" else "Tambah Produk Baru",
+            onBack = onBack,
+            onClose = onClose
+        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            key(sessionKey, productToEdit?.id) {
+                ProductFormBody(
+                    initialProduct = productToEdit,
+                    existingCategories = existingCategories,
+                    embeddedInNotebook = true,
+                    onDismiss = onBack,
+                    onSave = { updatedProduct ->
+                        val isEditing = productToEdit != null
+                        viewModel.saveProduct(updatedProduct) { success, message ->
+                            Toast.makeText(
+                                context,
+                                if (success) {
+                                    if (isEditing) "Produk berhasil diperbarui" else "Produk berhasil ditambahkan"
+                                } else {
+                                    message
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            if (success) {
+                                onBack()
+                            }
+                        }
+                    }
+                )
+            }
         }
     }
 }
