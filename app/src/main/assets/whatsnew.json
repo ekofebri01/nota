@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.18",
+    "icon": "new_releases",
+    "title": "Pembaruan Aplikasi (v1.9.18)",
+    "description": "feat(nota): add decimal quantity and quick fraction chips support."
+  },
+  {
     "version": "1.9.17",
     "icon": "star",
     "title": "Input Jumlah Desimal & Chip Cepat Pecahan (v1.9.17)",

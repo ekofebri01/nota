@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.18] — Pembaruan Aplikasi (2026-12-17)
+- feat(nota): add decimal quantity and quick fraction chips support
+
+---
+
 ## [v1.9.17] — Input Jumlah Desimal & Chip Cepat Pecahan (2026-12-17)
 - **Input Desimal di Buat Nota & Progres Pesanan**: Kolom **Jumlah (Qty)** barang pada formulir Buat Nota (baik di aplikasi utama maupun panel melayang) serta dialog **Progres Pesanan** kini mendukung angka pecahan seperti `1,5`, `1,25`, atau `0,5` dengan konversi otomatis titik (`.`) ke koma (`,`).
 - **Chip Cepat Pecahan & Stepper Ramah Desimal**: Menambahkan barisan chip cepat (`0,25`, `0,5`, `0,75`, `+0,25`, `+0,5`) dan preset setengah/pecahan di progres pesanan, serta menyempurnakan tombol stepper `+` / `-` agar tetap halus saat mengurangi jumlah pecahan.
