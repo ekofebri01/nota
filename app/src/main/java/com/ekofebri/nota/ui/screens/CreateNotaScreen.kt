@@ -79,6 +79,8 @@ import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaItemInput
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.models.Product
+import com.ekofebri.nota.models.calculateItemSubtotal
+import com.ekofebri.nota.models.formatQuantityDisplay
 import com.ekofebri.nota.ui.components.FloatingWindowOverlay
 import com.ekofebri.nota.ui.components.NotaTextField
 import com.ekofebri.nota.ui.theme.AccentBlue
@@ -548,9 +550,8 @@ private fun CreateNotaFloatingBody(
     val subtotal by remember {
         derivedStateOf {
             items.sumOf {
-                val qty = it.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
                 val price = it.price.toLongOrNull() ?: 0L
-                (qty * price).toLong()
+                calculateItemSubtotal(it.quantity.ifBlank { "1" }, price)
             }
         }
     }
@@ -573,6 +574,9 @@ private fun CreateNotaFloatingBody(
                 val notaId = notaToEdit?.id ?: "NOTA_${System.currentTimeMillis()}"
                 val finalRefCode = referenceCode.ifBlank { viewModel.generateNextInvoiceNumber(selectedDate) }
                 val finalCategory = selectedCategory.trim().ifBlank { autoDetectedCategory }
+                val normalizedItems = items.map {
+                    it.copy(quantity = formatQuantityDisplay(it.quantity, fallback = "1"))
+                }
                 val newNota = Nota(
                     id = notaId,
                     referenceCode = finalRefCode,
@@ -587,7 +591,7 @@ private fun CreateNotaFloatingBody(
                     shippingCost = shipVal,
                     paymentMethod = paymentMethod,
                     notes = notes,
-                    items = items,
+                    items = normalizedItems,
                     isPickedUp = notaToEdit?.isPickedUp ?: false,
                     category = finalCategory
                 )
@@ -670,7 +674,9 @@ private fun CreateNotaFloatingBody(
                             shippingCost = shipVal,
                             paymentMethod = paymentMethod,
                             notes = notes,
-                            items = items.filter { it.name.isNotBlank() }.ifEmpty { items },
+                            items = items.filter { it.name.isNotBlank() }.ifEmpty { items }.map {
+                                it.copy(quantity = formatQuantityDisplay(it.quantity, fallback = "1"))
+                            },
                             category = selectedCategory.trim().ifBlank { autoDetectedCategory }
                         )
                         onOpenPreview(liveNota, saveNotaAction)

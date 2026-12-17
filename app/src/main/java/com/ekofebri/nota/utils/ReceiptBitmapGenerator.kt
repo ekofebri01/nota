@@ -5,6 +5,8 @@ import android.graphics.*
 import android.net.Uri
 import com.ekofebri.nota.models.BusinessProfile
 import com.ekofebri.nota.models.Nota
+import com.ekofebri.nota.models.calculateItemSubtotal
+import com.ekofebri.nota.models.formatQuantityDisplay
 import java.io.InputStream
 import java.text.NumberFormat
 import java.util.Locale
@@ -492,11 +494,10 @@ object ReceiptBitmapGenerator {
         y += 42f
 
         for (item in nota.items) {
-            val qty = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
             val price = item.price.toLongOrNull() ?: 0L
-            val itemTotal = (qty * price).toLong()
+            val itemTotal = calculateItemSubtotal(item.quantity.ifBlank { "1" }, price)
             val unitStr = if (item.unit.isNotEmpty()) " ${item.unit}" else ""
-            val qtyStr = if (item.quantity.isNotBlank()) item.quantity else (if (qty % 1.0 == 0.0) qty.toLong().toString() else qty.toString())
+            val qtyStr = formatQuantityDisplay(item.quantity, fallback = "1")
 
             // Line 1: Item Name
             canvas.drawText(item.name, padding, y, boldTextPaint)

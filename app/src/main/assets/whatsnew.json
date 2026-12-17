@@ -1,9 +1,9 @@
 [
   {
     "version": "1.9.17",
-    "icon": "new_releases",
-    "title": "Pembaruan Aplikasi (v1.9.17)",
-    "description": "feat(nota): add customer product suggestions and focus on customer name input."
+    "icon": "star",
+    "title": "Input Jumlah Desimal & Chip Cepat Pecahan (v1.9.17)",
+    "description": "Kolom Jumlah (Qty) saat buat nota dan dialog Progres Pesanan kini mendukung angka desimal (seperti 1,5 atau 1,25) lewat ketikan koma maupun titik otomatis serta chip cepat pecahan (0,25; 0,5; 0,75; +0,25; +0,5), lengkap dengan pembulatan subtotal akurat dan format koma Indonesia seragam di riwayat, WhatsApp, hingga struk HD."
   },
   {
     "version": "1.9.16",

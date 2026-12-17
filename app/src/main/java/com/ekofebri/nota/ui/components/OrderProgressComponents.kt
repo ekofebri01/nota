@@ -45,12 +45,16 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.ekofebri.nota.models.NotaItemInput
 import com.ekofebri.nota.models.formatQuantityAmount
+import com.ekofebri.nota.models.formatQuantityDisplay
 import com.ekofebri.nota.models.isFullyDone
 import com.ekofebri.nota.models.isPartiallyDone
+import com.ekofebri.nota.models.parseQuantityAmount
 import com.ekofebri.nota.models.parsedTotalQty
 import com.ekofebri.nota.models.resolvedDoneQty
+import com.ekofebri.nota.models.sanitizeDecimalInput
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentCyan
@@ -79,7 +83,7 @@ fun NotaChecklistItemRow(
     val isPartial = item.isPartiallyDone()
     val progressRatio = (doneQty / totalQty).toFloat().coerceIn(0f, 1f)
 
-    val qtyStr = item.quantity.trim()
+    val qtyStr = formatQuantityDisplay(item.quantity, fallback = "")
     val unitStr = item.unit.trim()
     val qtyLabel = when {
         qtyStr.isNotEmpty() && unitStr.isNotEmpty() -> "$qtyStr $unitStr"
@@ -326,7 +330,7 @@ private fun PartialQuantityDialog(
     var qtyText by remember(currentDoneQty) {
         mutableStateOf(if (currentDoneQty > 0.0) formatQuantityAmount(currentDoneQty) else "")
     }
-    val parsedInput = qtyText.trim().replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, totalQty)
+    val parsedInput = parseQuantityAmount(qtyText)?.coerceIn(0.0, totalQty)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -351,8 +355,7 @@ private fun PartialQuantityDialog(
                 NotaTextField(
                     value = qtyText,
                     onValueChange = { raw ->
-                        val cleaned = raw.filter { it.isDigit() || it == '.' || it == ',' }
-                        qtyText = cleaned
+                        qtyText = sanitizeDecimalInput(raw, maxDecimals = 3)
                     },
                     placeholder = "Masukkan jumlah (0 - $totalLabel)",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -367,11 +370,14 @@ private fun PartialQuantityDialog(
                 ) {
                     val quickValues = buildList {
                         add("Reset (0)" to 0.0)
-                        if (totalQty >= 2.0) {
-                            val half = kotlin.math.floor((totalQty / 2.0) * 10.0) / 10.0
+                        if (totalQty > 0.25) {
+                            val half = kotlin.math.round((totalQty / 2.0) * 100.0) / 100.0
                             if (half > 0.0 && half < totalQty) {
                                 add("Setengah (${formatQuantityAmount(half)})" to half)
                             }
+                        }
+                        if (totalQty > 0.5 && kotlin.math.abs(totalQty / 2.0 - 0.5) > 1e-4) {
+                            add("0,5" to 0.5)
                         }
                         if (totalQty >= 4.0) {
                             add("4" to 4.0)
@@ -386,6 +392,7 @@ private fun PartialQuantityDialog(
                         val isCurrent = kotlin.math.abs((parsedInput ?: 0.0) - presetVal) < 1e-4
                         Surface(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     qtyText = if (presetVal <= 0.0) "0" else formatQuantityAmount(presetVal)
@@ -402,13 +409,38 @@ private fun PartialQuantityDialog(
                             )
                         }
                     }
+
+                    if (totalQty > 0.25) {
+                        listOf("+0,25" to 0.25, "+0,5" to 0.5).forEach { (label, delta) ->
+                            Surface(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val base = parseQuantityAmount(qtyText) ?: 0.0
+                                        val updated = (base + delta).coerceAtMost(totalQty)
+                                        qtyText = formatQuantityAmount(updated)
+                                    },
+                                shape = RoundedCornerShape(8.dp),
+                                color = AccentBlue.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF7DE3FF),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val finalVal = (qtyText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0)
+                    val finalVal = (parseQuantityAmount(qtyText) ?: 0.0)
                         .coerceIn(0.0, totalQty)
                     onSave(finalVal)
                 },

@@ -90,6 +90,11 @@ import androidx.compose.ui.unit.sp
 import com.ekofebri.nota.models.CustomerProductSuggestion
 import com.ekofebri.nota.models.CustomerSuggestion
 import com.ekofebri.nota.models.NotaItemInput
+import com.ekofebri.nota.models.calculateItemSubtotal
+import com.ekofebri.nota.models.formatQuantityAmount
+import com.ekofebri.nota.models.formatQuantityDisplay
+import com.ekofebri.nota.models.parseQuantityAmount
+import com.ekofebri.nota.models.sanitizeDecimalInput
 import com.ekofebri.nota.ui.components.NotaTextField
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
@@ -934,9 +939,9 @@ fun ItemsSection(
             // Items List (Compact Rows vs Expanded Editing Card)
             items.forEachIndexed { index, item ->
                 val isEditing = editingIndex == index
-                val currentQty = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
                 val currentPrice = item.price.toLongOrNull() ?: 0L
-                val itemSubtotal = (currentQty * currentPrice).toLong()
+                val itemSubtotal = calculateItemSubtotal(item.quantity.ifBlank { "1" }, currentPrice)
+                val formattedQtyDisplay = formatQuantityDisplay(item.quantity, fallback = "1")
 
                 if (!isEditing) {
                     // ==========================================
@@ -984,7 +989,7 @@ fun ItemsSection(
                                         color = if (item.name.isNotEmpty()) Color.White else TextMuted
                                     )
                                     Text(
-                                        text = "${item.quantity} ${item.unit} × Rp ${formatNumber(currentPrice)}",
+                                        text = "$formattedQtyDisplay ${item.unit} × Rp ${formatNumber(currentPrice)}",
                                         style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
                                         color = TextGray
                                     )
@@ -1325,11 +1330,13 @@ fun ItemsSection(
                                                 .height(48.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .clickable {
-                                                    val current = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
-                                                    if (current > 1.0) {
-                                                        val next = if (current % 1.0 == 0.0) (current - 1).toLong().toString() else (current - 1).toString()
-                                                        onItemChanged(index, item.copy(quantity = next))
+                                                    val current = parseQuantityAmount(item.quantity) ?: 1.0
+                                                    val nextVal = when {
+                                                        current > 1.0 -> (current - 1.0).coerceAtLeast(0.25)
+                                                        current > 0.25 -> (current - 0.25).coerceAtLeast(0.25)
+                                                        else -> current
                                                     }
+                                                    onItemChanged(index, item.copy(quantity = formatQuantityAmount(nextVal)))
                                                 }
                                                 .testTag("qty_minus_button_$index"),
                                             shape = RoundedCornerShape(10.dp),
@@ -1360,7 +1367,10 @@ fun ItemsSection(
                                             ) {
                                                 BasicTextField(
                                                     value = item.quantity,
-                                                    onValueChange = { onItemChanged(index, item.copy(quantity = it)) },
+                                                    onValueChange = { raw ->
+                                                        val sanitized = sanitizeDecimalInput(raw, maxDecimals = 3)
+                                                        onItemChanged(index, item.copy(quantity = sanitized))
+                                                    },
                                                     singleLine = true,
                                                     textStyle = NotaTheme.typography.body.copy(
                                                         color = Color.White,
@@ -1402,9 +1412,9 @@ fun ItemsSection(
                                                 .height(48.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .clickable {
-                                                    val current = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
-                                                    val next = if (current % 1.0 == 0.0) (current + 1).toLong().toString() else (current + 1).toString()
-                                                    onItemChanged(index, item.copy(quantity = next))
+                                                    val current = parseQuantityAmount(item.quantity) ?: 0.0
+                                                    val nextVal = current + 1.0
+                                                    onItemChanged(index, item.copy(quantity = formatQuantityAmount(nextVal)))
                                                 }
                                                 .testTag("qty_plus_button_$index"),
                                             shape = RoundedCornerShape(10.dp),
@@ -1427,6 +1437,95 @@ fun ItemsSection(
                                         placeholder = "Contoh: 30000",
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                     )
+                                }
+                            }
+
+                            // 2b. Quick Decimal / Fraction Chips for Qty (e.g. 0,25 / 0,5 / 0,75 / +0,25 / +0,5)
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Pecahan Cepat Qty (bisa ketik koma / titik)",
+                                    style = NotaTheme.typography.label.copy(fontSize = 10.5.sp),
+                                    color = TextMuted
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val parsedCurrentQty = parseQuantityAmount(item.quantity)
+                                    val directFractions = listOf(
+                                        "0,25" to 0.25,
+                                        "0,5" to 0.5,
+                                        "0,75" to 0.75
+                                    )
+                                    directFractions.forEach { (label, fracVal) ->
+                                        val isMatch = parsedCurrentQty != null && kotlin.math.abs(parsedCurrentQty - fracVal) < 1e-4
+                                        Surface(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    onItemChanged(index, item.copy(quantity = label))
+                                                }
+                                                .testTag("qty_fraction_set_${label}_$index"),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isMatch) AccentBlue else ProCardSurface,
+                                            border = BorderStroke(1.dp, if (isMatch) AccentBlue else ProBorder)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = NotaTheme.typography.label.copy(
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = if (isMatch) Color.White else TextGray
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    val additiveFractions = listOf(
+                                        "+0,25" to 0.25,
+                                        "+0,5" to 0.5
+                                    )
+                                    additiveFractions.forEach { (label, delta) ->
+                                        Surface(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    val base = parseQuantityAmount(item.quantity) ?: 0.0
+                                                    val updated = base + delta
+                                                    onItemChanged(index, item.copy(quantity = formatQuantityAmount(updated)))
+                                                }
+                                                .testTag("qty_fraction_add_${label}_$index"),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = AccentBlue.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.45f))
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = NotaTheme.typography.label.copy(
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = Color(0xFF7DE3FF)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
@@ -1574,7 +1673,7 @@ fun ItemsSection(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        "Subtotal: ${item.quantity.ifBlank { "1" }} ${item.unit.ifEmpty { "Pcs" }} × Rp ${formatNumber(currentPrice)}",
+                                        "Subtotal: $formattedQtyDisplay ${item.unit.ifEmpty { "Pcs" }} × Rp ${formatNumber(currentPrice)}",
                                         style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
                                         color = TextGray
                                     )

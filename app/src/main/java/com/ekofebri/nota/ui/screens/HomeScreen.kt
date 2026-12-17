@@ -92,7 +92,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaCategoryRule
+import com.ekofebri.nota.models.calculateItemSubtotal
 import com.ekofebri.nota.models.formatQuantityAmount
+import com.ekofebri.nota.models.formatQuantityDisplay
 import com.ekofebri.nota.models.isFullyDone
 import com.ekofebri.nota.models.isPartiallyDone
 import com.ekofebri.nota.models.parsedTotalQty
@@ -1340,7 +1342,7 @@ fun NotaItemCard(
                         ) {
                             val itemsSummary = if (showDetailedItems) {
                                 nota.items.joinToString(", ") { item ->
-                                    val qtyStr = item.quantity.trim()
+                                    val qtyStr = formatQuantityDisplay(item.quantity, fallback = "")
                                     val unitStr = item.unit.trim()
                                     val qtyPrefix = if (qtyStr.isNotEmpty() && qtyStr != "1") {
                                         if (unitStr.isNotEmpty()) "${qtyStr} ${unitStr} " else "${qtyStr}x "
@@ -1765,9 +1767,8 @@ fun Nota.calculateSubtotal(): Long {
     if (subtotal > 0L) return subtotal
     if (items.isNotEmpty()) {
         val sum = items.sumOf { item ->
-            val qty = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
             val price = item.price.trim().replace(Regex("[^0-9]"), "").toLongOrNull() ?: 0L
-            (qty * price).toLong()
+            calculateItemSubtotal(item.quantity.ifBlank { "1" }, price)
         }
         if (sum > 0L) return sum
     }

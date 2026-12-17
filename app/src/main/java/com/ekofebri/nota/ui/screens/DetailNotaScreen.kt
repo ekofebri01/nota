@@ -90,7 +90,9 @@ import coil.compose.AsyncImage
 import com.ekofebri.nota.models.BusinessProfile
 import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaViewModel
+import com.ekofebri.nota.models.calculateItemSubtotal
 import com.ekofebri.nota.models.formatQuantityAmount
+import com.ekofebri.nota.models.formatQuantityDisplay
 import com.ekofebri.nota.models.isFullyDone
 import com.ekofebri.nota.models.isPartiallyDone
 import com.ekofebri.nota.models.parsedTotalQty
@@ -991,14 +993,15 @@ fun ThermalReceiptView(
             // 6. Items
             nota.items.forEach { item ->
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    val qty = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
-                    val itemTotal = (qty * (item.price.toLongOrNull() ?: 0L)).toLong()
+                    val priceVal = item.price.toLongOrNull() ?: 0L
+                    val itemTotal = calculateItemSubtotal(item.quantity.ifBlank { "1" }, priceVal)
+                    val qtyDisplay = formatQuantityDisplay(item.quantity, fallback = "1")
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(item.name, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A)), modifier = Modifier.weight(1f))
                         Text("Rp ${formatCurrency(itemTotal)}", style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A)), textAlign = TextAlign.End, modifier = Modifier.width(90.dp))
                     }
                     val unitStr = if (item.unit.isNotEmpty()) " ${item.unit}" else ""
-                    Text("${item.quantity}$unitStr x Rp ${formatCurrency(item.price.toLongOrNull() ?: 0L)}", style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Color(0xFF64748B)))
+                    Text("$qtyDisplay$unitStr x Rp ${formatCurrency(priceVal)}", style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Color(0xFF64748B)))
                 }
             }
 
@@ -1205,6 +1208,9 @@ fun ExecutiveDarkReceiptView(
 
             // 5. Items List
             nota.items.forEach { item ->
+                val priceVal = item.price.toLongOrNull() ?: 0L
+                val itemTotal = calculateItemSubtotal(item.quantity.ifBlank { "1" }, priceVal)
+                val qtyDisplay = formatQuantityDisplay(item.quantity, fallback = "1")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1214,10 +1220,8 @@ fun ExecutiveDarkReceiptView(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(item.name, style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                        Text("${item.quantity} ${item.unit} @ Rp ${formatCurrency(item.price.toLongOrNull() ?: 0L)}", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray)
+                        Text("$qtyDisplay ${item.unit} @ Rp ${formatCurrency(priceVal)}", style = NotaTheme.typography.label.copy(fontSize = 11.sp), color = TextGray)
                     }
-                    val qty = item.quantity.trim().replace(',', '.').toDoubleOrNull() ?: 1.0
-                    val itemTotal = (qty * (item.price.toLongOrNull() ?: 0L)).toLong()
                     Text("Rp ${formatCurrency(itemTotal)}", style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = Color.White)
                 }
             }

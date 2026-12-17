@@ -46,8 +46,43 @@ data class NotaItemInput(
     val doneQuantity: Double? = null
 )
 
+fun parseQuantityAmount(raw: String): Double? {
+    val normalized = raw.trim().replace(',', '.')
+    if (normalized.isEmpty()) return null
+    return normalized.toDoubleOrNull()
+}
+
+fun sanitizeDecimalInput(raw: String, maxDecimals: Int = 3): String {
+    if (raw.isEmpty()) return ""
+    val sb = StringBuilder()
+    var hasComma = false
+    var decimalDigits = 0
+    for (ch in raw) {
+        when {
+            ch.isDigit() -> {
+                if (hasComma) {
+                    if (decimalDigits < maxDecimals) {
+                        sb.append(ch)
+                        decimalDigits++
+                    }
+                } else {
+                    sb.append(ch)
+                }
+            }
+            (ch == ',' || ch == '.') && !hasComma -> {
+                if (sb.isEmpty()) {
+                    sb.append('0')
+                }
+                sb.append(',')
+                hasComma = true
+            }
+        }
+    }
+    return sb.toString()
+}
+
 fun NotaItemInput.parsedTotalQty(): Double {
-    return quantity.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+    return parseQuantityAmount(quantity)?.takeIf { it > 0.0 } ?: 1.0
 }
 
 fun NotaItemInput.resolvedDoneQty(): Double {
@@ -73,10 +108,27 @@ fun formatQuantityAmount(value: Double): String {
         rounded.toLong().toString()
     } else {
         java.math.BigDecimal.valueOf(safe)
-            .setScale(2, java.math.RoundingMode.HALF_UP)
+            .setScale(3, java.math.RoundingMode.HALF_UP)
             .stripTrailingZeros()
             .toPlainString()
+            .replace('.', ',')
     }
+}
+
+fun formatQuantityDisplay(raw: String, fallback: String = "1"): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return fallback
+    val parsed = parseQuantityAmount(trimmed)
+    return if (parsed != null && parsed >= 0.0) {
+        formatQuantityAmount(parsed)
+    } else {
+        trimmed.replace('.', ',')
+    }
+}
+
+fun calculateItemSubtotal(quantity: String, price: Long): Long {
+    val qty = parseQuantityAmount(quantity)?.takeIf { it >= 0.0 } ?: 0.0
+    return kotlin.math.round(qty * price).toLong().coerceAtLeast(0L)
 }
 
 @Serializable

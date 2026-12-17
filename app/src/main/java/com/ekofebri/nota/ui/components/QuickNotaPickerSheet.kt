@@ -77,6 +77,7 @@ import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.ui.screens.ExecutiveDarkReceiptView
 import com.ekofebri.nota.ui.screens.ThermalReceiptView
 import com.ekofebri.nota.ui.screens.parseNotaToCalendar
+import com.ekofebri.nota.models.formatQuantityDisplay
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentEmerald
@@ -1209,8 +1210,9 @@ private fun buildQuickPickerGroups(
                     itemsByProdKey.forEach { (prodKey, matchingItems) ->
                         val displayName = matchingItems.first().name.trim()
                         val qtySummary = matchingItems.joinToString(", ") { item ->
+                            val qtyDisplay = formatQuantityDisplay(item.quantity, fallback = "1")
                             val unit = item.unit.trim()
-                            if (unit.isNotEmpty()) "${item.quantity} $unit" else item.quantity
+                            if (unit.isNotEmpty()) "$qtyDisplay $unit" else qtyDisplay
                         }
                         val bucket = buckets.getOrPut(prodKey) {
                             ProductBucket(key = prodKey, title = displayName, isFallback = false, entries = mutableListOf())
@@ -1257,9 +1259,10 @@ private fun buildWhatsAppReceiptText(nota: Nota, profile: BusinessProfile): Stri
         appendLine("--------------------------------")
         if (nota.items.isNotEmpty()) {
             nota.items.forEachIndexed { idx, item ->
+                val qtyDisplay = formatQuantityDisplay(item.quantity, fallback = "1")
                 val unitPart = if (item.unit.isNotBlank()) " ${item.unit}" else ""
                 val pricePart = if (item.price.isNotBlank()) " @ ${item.price}" else ""
-                appendLine("${idx + 1}. ${item.name} (${item.quantity}$unitPart$pricePart)")
+                appendLine("${idx + 1}. ${item.name} ($qtyDisplay$unitPart$pricePart)")
             }
             appendLine("--------------------------------")
         }
