@@ -74,6 +74,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ekofebri.nota.models.Customer
+import com.ekofebri.nota.models.CustomerProductSuggestion
 import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaItemInput
 import com.ekofebri.nota.models.NotaViewModel
@@ -376,6 +377,17 @@ private fun CreateNotaFloatingBody(
     var customerName by remember { mutableStateOf(notaToEdit?.customerName ?: "") }
     var phoneNumber by remember { mutableStateOf(notaToEdit?.phoneNumber ?: "") }
     var address by remember { mutableStateOf(notaToEdit?.address ?: "") }
+
+    // 4. Saran produk yang biasa dibeli pelanggan saat ini (urut: paling sering dibeli, lalu transaksi terbaru)
+    val matchedCustomerHistory = remember(savedNotas, masterProducts, customerName) {
+        resolveCustomerProductHistory(
+            customerName = customerName,
+            savedNotas = savedNotas,
+            masterProducts = masterProducts
+        )
+    }
+    val matchedCustomerLabel = matchedCustomerHistory?.first ?: ""
+    val customerProductSuggestions = matchedCustomerHistory?.second ?: emptyList()
 
     val contactPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -721,6 +733,7 @@ private fun CreateNotaFloatingBody(
                 address = address,
                 onAddressChange = { address = it },
                 customerSuggestions = customerSuggestions,
+                autoFocusName = notaToEdit == null,
                 onSuggestionSelected = { sugg ->
                     customerName = sugg.name
                     phoneNumber = sugg.phoneNumber
@@ -762,6 +775,8 @@ private fun CreateNotaFloatingBody(
                     }
                 },
                 productSuggestions = productSuggestions,
+                customerProductSuggestions = customerProductSuggestions,
+                matchedCustomerLabel = matchedCustomerLabel,
                 savedUnitsList = savedUnitsList,
                 deletedUnits = deletedUnits,
                 onProductSelected = { index, sugg ->
@@ -775,6 +790,18 @@ private fun CreateNotaFloatingBody(
                     // Auto-restore if unit was deleted
                     if (deletedUnits.contains(sugg.unit.ifEmpty { "Pack" })) {
                         viewModel.restoreUnit(sugg.unit.ifEmpty { "Pack" })
+                    }
+                },
+                onAddQuickProduct = { sugg ->
+                    val resolvedUnit = sugg.unit.ifEmpty { "Pack" }
+                    items = items + NotaItemInput(
+                        name = sugg.name,
+                        quantity = "1",
+                        unit = resolvedUnit,
+                        price = sugg.price
+                    )
+                    if (deletedUnits.contains(resolvedUnit)) {
+                        viewModel.restoreUnit(resolvedUnit)
                     }
                 },
                 onOpenProductPicker = { index ->
@@ -991,4 +1018,131 @@ private fun CreateNotaFloatingBody(
             }
         }
     }
+}
+
+private data class CustomerProductAggregator(
+    var displayName: String,
+    var lastUnit: String,
+    var lastPrice: String,
+    var purchaseCount: Int,
+    var lastRecencyScore: Long
+)
+
+private fun resolveCustomerProductHistory(
+    customerName: String,
+    savedNotas: List<Nota>,
+    masterProducts: List<Product>
+): Pair<String, List<CustomerProductSuggestion>>? {
+    val query = customerName.trim()
+    if (query.isEmpty() || savedNotas.isEmpty()) return null
+
+    // 1. Prioritaskan kecocokan nama persis (case-insensitive)
+    val indexedNotas = savedNotas.mapIndexed { idx, nota -> idx to nota }
+    var matchedIndexed = indexedNotas.filter { (_, nota) ->
+        nota.customerName.trim().equals(query, ignoreCase = true)
+    }
+
+    // 2. Jika belum persis namun query >= 2 huruf dan mengerucut ke tepat 1 nama pelanggan di riwayat
+    if (matchedIndexed.isEmpty() && query.length >= 2) {
+        val partialMatches = indexedNotas.filter { (_, nota) ->
+            nota.customerName.trim().contains(query, ignoreCase = true)
+        }
+        val distinctCustomers = partialMatches
+            .map { it.second.customerName.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (distinctCustomers.size == 1) {
+            matchedIndexed = partialMatches
+        }
+    }
+
+    if (matchedIndexed.isEmpty()) return null
+
+    val matchedDisplayName = matchedIndexed.first().second.customerName.trim()
+    val masterByKey = masterProducts.associateBy { it.name.trim().lowercase() }
+    val idDateFormat = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID"))
+    val usDateFormat = SimpleDateFormat("dd MMM yyyy", Locale.US)
+
+    fun parseDateDay(dateText: String): Long {
+        val parsed = try {
+            idDateFormat.parse(dateText) ?: usDateFormat.parse(dateText)
+        } catch (_: Exception) {
+            try {
+                usDateFormat.parse(dateText)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return (parsed?.time ?: 0L) / 86_400_000L
+    }
+
+    val aggregated = LinkedHashMap<String, CustomerProductAggregator>()
+    val totalCount = savedNotas.size
+
+    matchedIndexed.forEach { (listIndex, nota) ->
+        val orderRank = (totalCount - listIndex).coerceAtLeast(0).toLong()
+        val recencyScore = parseDateDay(nota.date) * 100_000L + orderRank
+        val seenInThisNota = HashSet<String>()
+
+        nota.items.forEach { item ->
+            val cleanName = item.name.trim()
+            if (cleanName.isEmpty()) return@forEach
+            val key = cleanName.lowercase()
+            val cleanPrice = item.price.trim().takeIf { (it.toLongOrNull() ?: 0L) > 0L } ?: ""
+            val cleanUnit = item.unit.trim()
+
+            val existing = aggregated[key]
+            if (existing == null) {
+                seenInThisNota.add(key)
+                aggregated[key] = CustomerProductAggregator(
+                    displayName = cleanName,
+                    lastUnit = cleanUnit,
+                    lastPrice = cleanPrice,
+                    purchaseCount = 1,
+                    lastRecencyScore = recencyScore
+                )
+            } else {
+                if (seenInThisNota.add(key)) {
+                    existing.purchaseCount += 1
+                }
+                if (recencyScore > existing.lastRecencyScore) {
+                    existing.lastRecencyScore = recencyScore
+                    existing.displayName = cleanName
+                    if (cleanPrice.isNotEmpty()) existing.lastPrice = cleanPrice
+                    if (cleanUnit.isNotEmpty()) existing.lastUnit = cleanUnit
+                } else {
+                    if (existing.lastPrice.isEmpty() && cleanPrice.isNotEmpty()) {
+                        existing.lastPrice = cleanPrice
+                    }
+                    if (existing.lastUnit.isEmpty() && cleanUnit.isNotEmpty()) {
+                        existing.lastUnit = cleanUnit
+                    }
+                }
+            }
+        }
+    }
+
+    if (aggregated.isEmpty()) return null
+
+    val sortedSuggestions = aggregated.entries.map { (key, agg) ->
+        val fallbackMaster = masterByKey[key]
+        val resolvedPrice = agg.lastPrice.ifEmpty {
+            fallbackMaster?.price?.takeIf { it > 0L }?.toString() ?: ""
+        }
+        val resolvedUnit = agg.lastUnit.ifEmpty {
+            fallbackMaster?.unit?.ifBlank { "Pack" } ?: "Pack"
+        }
+        CustomerProductSuggestion(
+            name = agg.displayName,
+            unit = resolvedUnit,
+            price = resolvedPrice,
+            purchaseCount = agg.purchaseCount,
+            lastRecencyScore = agg.lastRecencyScore
+        )
+    }.sortedWith(
+        compareByDescending<CustomerProductSuggestion> { it.purchaseCount }
+            .thenByDescending { it.lastRecencyScore }
+    )
+
+    return matchedDisplayName to sortedSuggestions
 }

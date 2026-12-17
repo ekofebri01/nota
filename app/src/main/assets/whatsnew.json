@@ -1,9 +1,9 @@
 [
   {
     "version": "1.9.16",
-    "icon": "new_releases",
-    "title": "Pembaruan Aplikasi (v1.9.16)",
-    "description": "ci: remove redundant APK fingerprint step in release workflow."
+    "icon": "star",
+    "title": "Saran Produk Langganan Pelanggan & Fokus Cepat Buat Nota (v1.9.16)",
+    "description": "Mengetik atau memilih nama pelanggan di Buat Nota kini langsung memunculkan chip cepat produk yang biasa dibeli pelanggan tersebut beserta urutan teratas di dropdown Nama Barang (diurutkan dari paling sering dibeli lalu terbaru dengan harga & satuan terakhir pelanggan), serta kursor awal saat membuka Buat Nota Baru otomatis langsung aktif di kolom Nama Pelanggan."
   },
   {
     "version": "1.9.15",

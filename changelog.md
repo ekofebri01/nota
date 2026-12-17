@@ -4,8 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
-## [v1.9.16] — Pembaruan Aplikasi (2026-12-16)
-- ci: remove redundant APK fingerprint step in release workflow
+## [v1.9.16] — Saran Produk Langganan Pelanggan & Fokus Cepat Buat Nota (2026-12-16)
+- **Saran Produk Langganan Otomatis**: Saat mengetik atau memilih nama pelanggan di **Buat Nota** (termasuk di panel melayang pintasan & notifikasi), produk yang biasa dibeli pelanggan langsung tampil sebagai barisan chip cepat di **Daftar Barang** sekaligus di urutan teratas dropdown kolom **Nama Barang**.
+- **Prioritas Frekuensi & Harga Terakhir Pelanggan**: Saran diurutkan dari produk yang paling sering dibeli lalu transaksi terbaru, dan otomatis mengisi harga serta satuan dari transaksi terakhir pelanggan tersebut (dengan cadangan dari Master Produk bila kosong).
+- **Fokus Kursor Awal di Nama Pelanggan**: Membuka formulir **Buat Nota Baru** kini langsung menempatkan kursor di kolom **Nama Pelanggan** agar alur input mengalir cepat dari pelanggan ke daftar barang langganan.
+- **Penyempurnaan Workflow Rilis**: Membersihkan log verifikasi sidik jari SHA-256 pada workflow rilis otomatis agar hanya menampilkan sertifikat APK final yang ditandatangani.
 
 ---
 

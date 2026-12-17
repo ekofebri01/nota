@@ -107,6 +107,21 @@ data class CustomerSuggestion(
     val label: String = ""
 )
 
+data class CustomerProductSuggestion(
+    val name: String,
+    val unit: String = "Pack",
+    val price: String = "",
+    val purchaseCount: Int = 1,
+    val lastRecencyScore: Long = 0L
+) {
+    fun toNotaItemInput(): NotaItemInput = NotaItemInput(
+        name = name,
+        quantity = "1",
+        unit = unit.ifBlank { "Pack" },
+        price = price
+    )
+}
+
 @Serializable
 data class BusinessProfile(
     val name: String = "",

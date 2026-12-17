@@ -1,5 +1,11 @@
 package com.ekofebri.nota.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -74,11 +80,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ekofebri.nota.models.CustomerProductSuggestion
 import com.ekofebri.nota.models.CustomerSuggestion
 import com.ekofebri.nota.models.NotaItemInput
 import com.ekofebri.nota.ui.components.NotaTextField
@@ -390,6 +399,7 @@ fun BuyerInfoSection(
     address: String,
     onAddressChange: (String) -> Unit,
     customerSuggestions: List<CustomerSuggestion> = emptyList(),
+    autoFocusName: Boolean = false,
     onSuggestionSelected: (CustomerSuggestion) -> Unit = {},
     onPickContact: () -> Unit = {},
     onOpenCustomerPicker: (() -> Unit)? = null
@@ -402,6 +412,18 @@ fun BuyerInfoSection(
         }.take(15)
     }
     val customerBringIntoViewRequester = remember { BringIntoViewRequester() }
+    val customerNameFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(autoFocusName) {
+        if (autoFocusName) {
+            delay(180)
+            try {
+                customerNameFocusRequester.requestFocus()
+            } catch (_: Exception) {
+                // ignore
+            }
+        }
+    }
 
     LaunchedEffect(showSuggestions) {
         if (showSuggestions && filteredSuggestions.isNotEmpty()) {
@@ -484,7 +506,10 @@ fun BuyerInfoSection(
                         showSuggestions = true
                     },
                     placeholder = "Nama Pelanggan / Toko",
-                    leadingIcon = Icons.Default.Person
+                    leadingIcon = Icons.Default.Person,
+                    modifier = Modifier
+                        .focusRequester(customerNameFocusRequester)
+                        .testTag("customer_name_input")
                 )
                 
                 if (showSuggestions && filteredSuggestions.isNotEmpty()) {
@@ -578,9 +603,12 @@ fun ItemsSection(
     onAddItem: () -> Unit,
     onDeleteItem: (Int) -> Unit,
     productSuggestions: List<NotaItemInput> = emptyList(),
+    customerProductSuggestions: List<CustomerProductSuggestion> = emptyList(),
+    matchedCustomerLabel: String = "",
     savedUnitsList: List<String> = emptyList(),
     deletedUnits: Set<String> = emptySet(),
     onProductSelected: (Int, NotaItemInput) -> Unit = { _, _ -> },
+    onAddQuickProduct: (NotaItemInput) -> Unit = {},
     onOpenProductPicker: ((Int) -> Unit)? = null,
     onDeleteUnit: (String) -> Unit = {},
     onRestoreUnit: (String) -> Unit = {}
@@ -592,6 +620,8 @@ fun ItemsSection(
 
     // Which item is actively opened in full detail mode (default: first item if empty, or newly added item)
     var editingIndex by remember { mutableStateOf<Int?>(if (items.size == 1 && items[0].name.isBlank()) 0 else null) }
+    // Jangan mencuri fokus awal saat form baru dibuka (kursor awal tetap di Nama Pelanggan)
+    var shouldFocusItemField by remember { mutableStateOf(false) }
     var unitToDelete by remember { mutableStateOf<String?>(null) }
     var itemIndexToDelete by remember { mutableStateOf<Int?>(null) }
     val focusRequester = remember { FocusRequester() }
@@ -644,15 +674,16 @@ fun ItemsSection(
         )
     }
 
-    // When editingIndex changes to a valid item, request focus with slight delay
-    LaunchedEffect(editingIndex) {
-        if (editingIndex != null) {
+    // Request focus to Nama Barang only when user explicitly adds or taps an item to edit
+    LaunchedEffect(editingIndex, shouldFocusItemField) {
+        if (editingIndex != null && shouldFocusItemField) {
             delay(100)
             try {
                 focusRequester.requestFocus()
             } catch (e: Exception) {
                 // ignore
             }
+            shouldFocusItemField = false
         }
     }
 
@@ -711,6 +742,7 @@ fun ItemsSection(
                         modifier = Modifier.clickable {
                             onAddItem()
                             editingIndex = items.size // Open the newly created item
+                            shouldFocusItemField = true
                         },
                         shape = RoundedCornerShape(10.dp),
                         color = AccentBlue.copy(alpha = 0.2f),
@@ -723,6 +755,177 @@ fun ItemsSection(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF7DE3FF), modifier = Modifier.size(16.dp))
                             Text("Tambah", style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = Color(0xFF7DE3FF))
+                        }
+                    }
+                }
+            }
+
+            // Quick Strip: Produk yang Biasa Dibeli Pelanggan
+            AnimatedVisibility(
+                visible = customerProductSuggestions.isNotEmpty(),
+                enter = fadeIn(tween(200)) + expandVertically(tween(220)),
+                exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("customer_quick_products_strip"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = AccentBlue.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.28f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color(0xFF7DE3FF),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (matchedCustomerLabel.isNotBlank()) {
+                                        "BIASA DIBELI ${matchedCustomerLabel.uppercase()}"
+                                    } else {
+                                        "BIASA DIBELI PELANGGAN INI"
+                                    },
+                                    style = NotaTheme.typography.label.copy(
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp
+                                    ),
+                                    color = Color(0xFF7DE3FF),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = "Ketuk isi cepat",
+                                style = NotaTheme.typography.label.copy(fontSize = 10.sp),
+                                color = TextGray
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            customerProductSuggestions.take(12).forEachIndexed { chipIdx, sugg ->
+                                val isAlreadyInNota = items.any {
+                                    it.name.trim().equals(sugg.name.trim(), ignoreCase = true)
+                                }
+                                val parsedPrice = sugg.price.toLongOrNull() ?: 0L
+                                val unitLabel = sugg.unit.ifBlank { "Pack" }
+                                val subLabel = if (parsedPrice > 0L) {
+                                    "Rp ${formatNumber(parsedPrice)} / $unitLabel"
+                                } else {
+                                    unitLabel
+                                }
+
+                                Surface(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            val currentEditIdx = editingIndex
+                                            val targetEmptyIdx = when {
+                                                currentEditIdx != null &&
+                                                    currentEditIdx in items.indices &&
+                                                    items[currentEditIdx].name.isBlank() -> currentEditIdx
+                                                else -> items.indexOfFirst { it.name.isBlank() }
+                                            }
+                                            if (targetEmptyIdx >= 0) {
+                                                onProductSelected(targetEmptyIdx, sugg.toNotaItemInput())
+                                                editingIndex = targetEmptyIdx
+                                            } else {
+                                                onAddQuickProduct(sugg.toNotaItemInput())
+                                                editingIndex = items.size
+                                            }
+                                        }
+                                        .testTag("customer_quick_product_chip_$chipIdx"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isAlreadyInNota) {
+                                        AccentEmerald.copy(alpha = 0.16f)
+                                    } else {
+                                        ProCardSurfaceLight
+                                    },
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (isAlreadyInNota) {
+                                            AccentEmerald.copy(alpha = 0.7f)
+                                        } else {
+                                            AccentBlue.copy(alpha = 0.42f)
+                                        }
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            if (isAlreadyInNota) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Sudah ditambahkan",
+                                                    tint = AccentEmerald,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = sugg.name,
+                                                style = NotaTheme.typography.body.copy(
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = AccentBlue.copy(alpha = 0.24f)
+                                            ) {
+                                                Text(
+                                                    text = "${sugg.purchaseCount}x",
+                                                    style = NotaTheme.typography.label.copy(
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = Color(0xFF7DE3FF),
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = subLabel,
+                                            style = NotaTheme.typography.label.copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = AccentEmerald,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -742,7 +945,10 @@ fun ItemsSection(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { editingIndex = index },
+                            .clickable {
+                                editingIndex = index
+                                shouldFocusItemField = true
+                            },
                         shape = RoundedCornerShape(14.dp),
                         color = ProCardSurfaceLight,
                         border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)
@@ -796,7 +1002,10 @@ fun ItemsSection(
                                 )
 
                                 IconButton(
-                                    onClick = { editingIndex = index },
+                                    onClick = {
+                                        editingIndex = index
+                                        shouldFocusItemField = true
+                                    },
                                     modifier = Modifier.size(30.dp)
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = "Edit Item", tint = Color(0xFF7DE3FF), modifier = Modifier.size(16.dp))
@@ -820,16 +1029,46 @@ fun ItemsSection(
                     // 2. EXPANDED EDITING CARD (Form Isian Detail Lengkap)
                     // ========================================================
                     var showProductSuggestions by remember { mutableStateOf(false) }
-                    val filteredProdSuggestions = remember(item.name, productSuggestions) {
-                        if (item.name.isBlank()) emptyList()
-                        else productSuggestions.filter {
-                            it.name.contains(item.name, ignoreCase = true) && it.name.lowercase().trim() != item.name.lowercase().trim()
-                        }.take(20)
+                    val dropdownOptions = remember(item.name, productSuggestions, customerProductSuggestions) {
+                        val query = item.name.trim()
+                        val customerMatches = customerProductSuggestions
+                            .filter { sugg ->
+                                if (query.isEmpty()) true
+                                else sugg.name.contains(query, ignoreCase = true) &&
+                                    !sugg.name.trim().equals(query, ignoreCase = true)
+                            }
+                            .take(12)
+                            .map { sugg ->
+                                Pair(sugg.toNotaItemInput(), sugg.purchaseCount)
+                            }
+
+                        val customerKeys = customerMatches
+                            .map { it.first.name.trim().lowercase() }
+                            .toHashSet()
+
+                        val generalMatches = if (query.isEmpty()) {
+                            emptyList()
+                        } else {
+                            productSuggestions
+                                .filter { sugg ->
+                                    val key = sugg.name.trim().lowercase()
+                                    !customerKeys.contains(key) &&
+                                        sugg.name.contains(query, ignoreCase = true) &&
+                                        !sugg.name.trim().equals(query, ignoreCase = true)
+                                }
+                                .take(20)
+                                .map { sugg -> Pair(sugg, null as Int?) }
+                        }
+
+                        (customerMatches + generalMatches).take(25)
+                    }
+                    val customerOptionCount = remember(dropdownOptions) {
+                        dropdownOptions.count { it.second != null }
                     }
                     val prodBringIntoViewRequester = remember { BringIntoViewRequester() }
 
-                    LaunchedEffect(showProductSuggestions) {
-                        if (showProductSuggestions && filteredProdSuggestions.isNotEmpty()) {
+                    LaunchedEffect(showProductSuggestions, dropdownOptions.size) {
+                        if (showProductSuggestions && dropdownOptions.isNotEmpty()) {
                             delay(80)
                             try {
                                 prodBringIntoViewRequester.bringIntoView()
@@ -944,7 +1183,13 @@ fun ItemsSection(
                                     leadingIcon = { Icon(Icons.Default.Sell, contentDescription = null, tint = TextGray, modifier = Modifier.size(20.dp)) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .focusRequester(focusRequester),
+                                        .focusRequester(focusRequester)
+                                        .onFocusChanged { focusState ->
+                                            if (focusState.isFocused) {
+                                                showProductSuggestions = true
+                                            }
+                                        }
+                                        .testTag("item_name_input_$index"),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = AccentBlue,
@@ -957,11 +1202,12 @@ fun ItemsSection(
                                     singleLine = true
                                 )
                                 
-                                if (showProductSuggestions && filteredProdSuggestions.isNotEmpty()) {
+                                if (showProductSuggestions && dropdownOptions.isNotEmpty()) {
                                     Card(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 200.dp),
+                                            .heightIn(max = 220.dp)
+                                            .testTag("item_suggestions_dropdown"),
                                         shape = RoundedCornerShape(12.dp),
                                         colors = CardDefaults.cardColors(containerColor = ProCardSurface),
                                         border = BorderStroke(1.5.dp, AccentBlue.copy(alpha = 0.8f))
@@ -981,7 +1227,11 @@ fun ItemsSection(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    "PILIHAN PRODUK (${filteredProdSuggestions.size})",
+                                                    text = if (item.name.isBlank() && customerOptionCount > 0) {
+                                                        "BIASA DIBELI PELANGGAN ($customerOptionCount)"
+                                                    } else {
+                                                        "PILIHAN PRODUK (${dropdownOptions.size})"
+                                                    },
                                                     style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                                     color = Color(0xFF7DE3FF)
                                                 )
@@ -993,10 +1243,12 @@ fun ItemsSection(
                                             }
                                             HorizontalDivider(color = ProBorder)
 
-                                            filteredProdSuggestions.forEach { sugg ->
+                                            dropdownOptions.forEach { (sugg, purchaseCount) ->
+                                                val isCustomerFavorite = purchaseCount != null
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
+                                                        .heightIn(min = 48.dp)
                                                         .clickable {
                                                             onProductSelected(index, sugg)
                                                             showProductSuggestions = false
@@ -1010,13 +1262,33 @@ fun ItemsSection(
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Icon(Icons.Default.Sell, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(15.dp))
-                                                        Text(
-                                                            sugg.name,
-                                                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                                                            color = Color.White
+                                                        Icon(
+                                                            imageVector = if (isCustomerFavorite) Icons.Default.AutoAwesome else Icons.Default.Sell,
+                                                            contentDescription = null,
+                                                            tint = if (isCustomerFavorite) Color(0xFF7DE3FF) else AccentBlue,
+                                                            modifier = Modifier.size(15.dp)
                                                         )
+                                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            Text(
+                                                                sugg.name,
+                                                                style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                                                                color = Color.White,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            if (isCustomerFavorite) {
+                                                                Text(
+                                                                    text = "Langganan • ${purchaseCount}x dibeli",
+                                                                    style = NotaTheme.typography.label.copy(
+                                                                        fontSize = 10.5.sp,
+                                                                        fontWeight = FontWeight.Bold
+                                                                    ),
+                                                                    color = Color(0xFF7DE3FF)
+                                                                )
+                                                            }
+                                                        }
                                                     }
+                                                    Spacer(modifier = Modifier.width(8.dp))
                                                     val priceText = if (sugg.price.isNotEmpty()) "Rp ${formatNumber(sugg.price.toLongOrNull() ?: 0L)}" else ""
                                                     val unitText = if (sugg.unit.isNotEmpty()) " / ${sugg.unit}" else ""
                                                     Text(
