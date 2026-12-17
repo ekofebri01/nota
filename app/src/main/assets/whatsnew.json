@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.19",
+    "icon": "star",
+    "title": "Pemisahan Omzet per Kategori Barang (v1.9.19)",
+    "description": "Perhitungan omzet, tagihan, pill ringkasan, dan grafik bulanan kini dipecah per item barang (memprioritaskan kategori di Master Produk lalu aturan kata kunci) agar nota campuran tidak saling mencampur total omzet antar kategori. Saat memilih filter satu kategori, kartu riwayat tetap tampil dengan badge multi-kategori serta label porsi rupiah khusus kategori aktif."
+  },
+  {
     "version": "1.9.18",
     "icon": "new_releases",
     "title": "Pembaruan Aplikasi (v1.9.18)",

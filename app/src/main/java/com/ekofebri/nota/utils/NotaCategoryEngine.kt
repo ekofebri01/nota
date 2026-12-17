@@ -5,6 +5,7 @@ import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaCategoryRule
 import com.ekofebri.nota.models.NotaItemInput
 import com.ekofebri.nota.models.Product
+import com.ekofebri.nota.models.calculateItemSubtotal
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentCyan
@@ -13,6 +14,21 @@ import com.ekofebri.nota.ui.theme.AccentPurple
 import com.ekofebri.nota.ui.theme.AccentRose
 import com.ekofebri.nota.ui.theme.TextGray
 import kotlin.math.abs
+
+data class NotaCategoryBreakdown(
+    val categorySubtotals: Map<String, Long>,
+    val orderedCategories: List<String>
+) {
+    fun containsCategory(category: String): Boolean {
+        return orderedCategories.any { it.equals(category, ignoreCase = true) }
+    }
+
+    fun subtotalFor(category: String): Long {
+        return categorySubtotals.entries
+            .firstOrNull { it.key.equals(category, ignoreCase = true) }
+            ?.value ?: 0L
+    }
+}
 
 object NotaCategoryEngine {
 
@@ -50,6 +66,106 @@ object NotaCategoryEngine {
             ?: DEFAULT_FALLBACK_CATEGORY
     }
 
+    fun buildProductCategoryLookup(products: List<Product>): Map<String, String> {
+        val lookup = HashMap<String, String>(products.size)
+        products.forEach { product ->
+            val key = normalizeText(product.name)
+            val cat = product.category.trim()
+            if (key.isNotEmpty() && cat.isNotEmpty()) {
+                lookup[key] = cat
+            }
+        }
+        return lookup
+    }
+
+    fun resolveItemCategory(
+        itemName: String,
+        productCategoryMap: Map<String, String>,
+        sortedRules: List<NotaCategoryRule>,
+        fallbackCategory: String = DEFAULT_FALLBACK_CATEGORY
+    ): String {
+        val normName = normalizeText(itemName)
+        if (normName.isEmpty()) return fallbackCategory
+
+        val productCat = productCategoryMap[normName]?.trim()
+        if (!productCat.isNullOrBlank()) {
+            return productCat
+        }
+
+        val matchedRule = findBestMatchingRule(normName, sortedRules)
+        if (matchedRule != null) {
+            return matchedRule.first.categoryName.trim().ifBlank { fallbackCategory }
+        }
+
+        return fallbackCategory
+    }
+
+    fun breakdownNotaRevenueByCategory(
+        nota: Nota,
+        productCategoryMap: Map<String, String>,
+        sortedRules: List<NotaCategoryRule>,
+        fallbackCategory: String = getFallbackCategory(sortedRules),
+        notaFallbackSubtotal: Long = nota.subtotal
+    ): NotaCategoryBreakdown {
+        val nonEmptyItems = nota.items.filter { it.name.isNotBlank() }
+        val notaLevelCategory = nota.category.trim().ifBlank { fallbackCategory }
+
+        if (nonEmptyItems.isEmpty()) {
+            val safeSubtotal = notaFallbackSubtotal.coerceAtLeast(0L)
+            return NotaCategoryBreakdown(
+                categorySubtotals = mapOf(notaLevelCategory to safeSubtotal),
+                orderedCategories = listOf(notaLevelCategory)
+            )
+        }
+
+        val canonicalNames = linkedMapOf<String, String>()
+        val subtotalsByKey = linkedMapOf<String, Long>()
+        val itemFallbackCat = if (!notaLevelCategory.equals(fallbackCategory, ignoreCase = true)) {
+            notaLevelCategory
+        } else {
+            fallbackCategory
+        }
+
+        for (item in nonEmptyItems) {
+            val resolvedCat = resolveItemCategory(
+                itemName = item.name,
+                productCategoryMap = productCategoryMap,
+                sortedRules = sortedRules,
+                fallbackCategory = itemFallbackCat
+            )
+            val key = resolvedCat.lowercase()
+            canonicalNames.putIfAbsent(key, resolvedCat)
+
+            val price = item.price.trim().replace(Regex("[^0-9]"), "").toLongOrNull() ?: 0L
+            val itemSubtotal = if (price > 0L) {
+                calculateItemSubtotal(item.quantity.ifBlank { "1" }, price)
+            } else {
+                0L
+            }
+            subtotalsByKey[key] = (subtotalsByKey[key] ?: 0L) + itemSubtotal
+        }
+
+        val attributedSum = subtotalsByKey.values.sum()
+        if (attributedSum == 0L && notaFallbackSubtotal > 0L) {
+            val fallbackKey = notaLevelCategory.lowercase()
+            canonicalNames.putIfAbsent(fallbackKey, notaLevelCategory)
+            subtotalsByKey[fallbackKey] = notaFallbackSubtotal.coerceAtLeast(0L)
+        }
+
+        val orderedKeys = canonicalNames.keys.sortedByDescending { subtotalsByKey[it] ?: 0L }
+        val orderedCategories = orderedKeys.map { canonicalNames.getValue(it) }
+        val categorySubtotals = linkedMapOf<String, Long>()
+        orderedKeys.forEach { key ->
+            val displayName = canonicalNames.getValue(key)
+            categorySubtotals[displayName] = subtotalsByKey[key] ?: 0L
+        }
+
+        return NotaCategoryBreakdown(
+            categorySubtotals = categorySubtotals,
+            orderedCategories = orderedCategories
+        )
+    }
+
     fun resolveNotaCategory(
         items: List<NotaItemInput>,
         products: List<Product>,
@@ -60,14 +176,7 @@ object NotaCategoryEngine {
         val nonEmptyItems = items.filter { it.name.isNotBlank() }
         if (nonEmptyItems.isEmpty()) return fallbackCategory
 
-        val productCategoryMap = HashMap<String, String>(products.size)
-        products.forEach { product ->
-            val key = normalizeText(product.name)
-            val cat = product.category.trim()
-            if (key.isNotEmpty() && cat.isNotEmpty()) {
-                productCategoryMap[key] = cat
-            }
-        }
+        val productCategoryMap = buildProductCategoryLookup(products)
 
         val rulePriorityByCat = HashMap<String, Int>()
         val ruleFallbackByCat = HashMap<String, Boolean>()
@@ -95,10 +204,21 @@ object NotaCategoryEngine {
             val matchedRule = findBestMatchingRule(normName, activeRules)
             val productCat = productCategoryMap[normName]
             val productCatLower = productCat?.lowercase().orEmpty()
-            val productIsSpecialized = !productCat.isNullOrBlank() &&
+            val productHasCategory = !productCat.isNullOrBlank()
+            val productIsSpecialized = productHasCategory &&
                 productCatLower != fallbackCategory.lowercase()
 
             when {
+                productIsSpecialized && productCat != null -> {
+                    val customPrio = rulePriorityByCat[productCatLower] ?: 75
+                    val isFb = ruleFallbackByCat[productCatLower] ?: false
+                    candidates += Candidate(
+                        category = productCat,
+                        priority = customPrio,
+                        isFallback = isFb,
+                        matchLength = normName.length
+                    )
+                }
                 matchedRule != null && !matchedRule.first.isDefaultFallback -> {
                     candidates += Candidate(
                         category = matchedRule.first.categoryName.trim(),
@@ -107,13 +227,11 @@ object NotaCategoryEngine {
                         matchLength = matchedRule.second
                     )
                 }
-                productIsSpecialized && productCat != null -> {
-                    val customPrio = rulePriorityByCat[productCatLower] ?: 55
-                    val isFb = ruleFallbackByCat[productCatLower] ?: false
+                productHasCategory && productCat != null -> {
                     candidates += Candidate(
                         category = productCat,
-                        priority = customPrio,
-                        isFallback = isFb,
+                        priority = rulePriorityByCat[productCatLower] ?: 20,
+                        isFallback = productCatLower == fallbackCategory.lowercase(),
                         matchLength = normName.length
                     )
                 }
@@ -123,14 +241,6 @@ object NotaCategoryEngine {
                         priority = matchedRule.first.priority,
                         isFallback = matchedRule.first.isDefaultFallback,
                         matchLength = matchedRule.second
-                    )
-                }
-                !productCat.isNullOrBlank() -> {
-                    candidates += Candidate(
-                        category = productCat,
-                        priority = rulePriorityByCat[productCatLower] ?: 10,
-                        isFallback = productCatLower == fallbackCategory.lowercase(),
-                        matchLength = 0
                     )
                 }
             }

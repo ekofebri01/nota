@@ -136,6 +136,7 @@ fun NotaApp(
     var showExitDialog by remember { mutableStateOf(false) }
 
     val notas by viewModel.notas.collectAsState()
+    val products by viewModel.products.collectAsState()
     val businessProfile by viewModel.businessProfile.collectAsState()
     val quickNotificationEnabled by viewModel.quickNotificationEnabled.collectAsState()
 
@@ -296,6 +297,7 @@ fun NotaApp(
                 Box(modifier = Modifier.padding(innerPadding)) {
                     HomeScreen(
                         notas = notas,
+                        products = products,
                         categoryRules = categoryRules,
                         onNotaClick = { selectedNota = it },
                         onCreateNotaClick = {

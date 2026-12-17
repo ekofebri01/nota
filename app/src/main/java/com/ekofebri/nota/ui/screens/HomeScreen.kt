@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaCategoryRule
+import com.ekofebri.nota.models.Product
 import com.ekofebri.nota.models.calculateItemSubtotal
 import com.ekofebri.nota.models.formatQuantityAmount
 import com.ekofebri.nota.models.formatQuantityDisplay
@@ -115,6 +116,7 @@ import com.ekofebri.nota.ui.theme.ProCardSurface
 import com.ekofebri.nota.ui.theme.ProCardSurfaceLight
 import com.ekofebri.nota.ui.theme.TextGray
 import com.ekofebri.nota.ui.theme.TextMuted
+import com.ekofebri.nota.utils.NotaCategoryBreakdown
 import com.ekofebri.nota.utils.NotaCategoryEngine
 
 private data class CategoryRevenueSummary(
@@ -127,6 +129,7 @@ private data class CategoryRevenueSummary(
 @Composable
 fun HomeScreen(
     notas: List<Nota>,
+    products: List<Product> = emptyList(),
     categoryRules: List<NotaCategoryRule> = NotaCategoryEngine.defaultRules(),
     onNotaClick: (Nota) -> Unit,
     onCreateNotaClick: () -> Unit,
@@ -226,7 +229,28 @@ fun HomeScreen(
     val targetDayOfYear = targetCalendar.get(java.util.Calendar.DAY_OF_YEAR)
     val targetMonth = targetCalendar.get(java.util.Calendar.MONTH)
 
-    val periodNotas = remember(selectedDateFilter, dateOffset, queryTokens, notas, targetCalendar.timeInMillis) {
+    val sortedCategoryRules = remember(categoryRules) {
+        NotaCategoryEngine.sortedRules(categoryRules)
+    }
+    val fallbackCategory = remember(sortedCategoryRules) {
+        NotaCategoryEngine.getFallbackCategory(sortedCategoryRules)
+    }
+    val productCategoryMap = remember(products) {
+        NotaCategoryEngine.buildProductCategoryLookup(products)
+    }
+    val notaBreakdownMap = remember(notas, productCategoryMap, sortedCategoryRules, fallbackCategory) {
+        notas.associate { nota ->
+            nota.id to NotaCategoryEngine.breakdownNotaRevenueByCategory(
+                nota = nota,
+                productCategoryMap = productCategoryMap,
+                sortedRules = sortedCategoryRules,
+                fallbackCategory = fallbackCategory,
+                notaFallbackSubtotal = nota.calculateSubtotal()
+            )
+        }
+    }
+
+    val periodNotas = remember(selectedDateFilter, dateOffset, queryTokens, notas, notaBreakdownMap, targetCalendar.timeInMillis) {
         notas.filter { nota ->
             val matchesDate = if (selectedDateFilter == "All Time") true else {
                 val notaCal = parseNotaToCalendar(nota.date, nota.id)
@@ -245,6 +269,7 @@ fun HomeScreen(
 
             val matchesSearch = if (queryTokens.isEmpty()) true else {
                 val itemKeywords = nota.items.joinToString(" ") { "${it.name} ${it.unit}" }
+                val itemCats = notaBreakdownMap[nota.id]?.orderedCategories?.joinToString(" ") ?: nota.resolvedCategory()
                 val searchableText = buildString {
                     append(nota.customerName).append(' ')
                     append(itemKeywords).append(' ')
@@ -256,7 +281,7 @@ fun HomeScreen(
                     append(nota.date).append(' ')
                     append(nota.paymentMethod).append(' ')
                     append(nota.status).append(' ')
-                    append(nota.resolvedCategory()).append(' ')
+                    append(itemCats).append(' ')
                     append(if (nota.isPickedUp) "sudah diambil" else "belum diambil")
                 }.lowercase()
                 queryTokens.all { token -> searchableText.contains(token) }
@@ -266,13 +291,14 @@ fun HomeScreen(
         }
     }
 
-    val availableCategories = remember(categoryRules, notas) {
-        NotaCategoryEngine.collectAvailableCategories(categoryRules, notas, emptyList())
+    val availableCategories = remember(categoryRules, notas, products) {
+        NotaCategoryEngine.collectAvailableCategories(categoryRules, notas, products)
     }
 
-    val categoryMonthlySalesSeries = remember(notas, availableCategories, chartMonthCount) {
+    val categoryMonthlySalesSeries = remember(notas, notaBreakdownMap, availableCategories, chartMonthCount) {
         buildCategoryMonthlySalesSeries(
             notas = notas,
+            notaBreakdownMap = notaBreakdownMap,
             categories = availableCategories,
             monthCount = chartMonthCount
         )
@@ -287,26 +313,56 @@ fun HomeScreen(
         }
     }
 
-    // Ringkasan omzet per kategori dihitung pada contextNotas agar pengguna bisa membandingkan antar kategori
-    val categoryRevenueStats = remember(contextNotas, availableCategories, selectedCategoryFilter) {
+    // Ringkasan omzet per kategori dihitung per item barang agar kategori dalam nota campuran tidak tercampur
+    val categoryRevenueStats = remember(contextNotas, notaBreakdownMap, availableCategories, selectedCategoryFilter) {
         val orderMap = availableCategories.mapIndexed { idx, name -> name.lowercase() to idx }.toMap()
-        val grouped = contextNotas.groupBy { it.resolvedCategory() }
-        grouped.entries.map { (catName, list) ->
-            val omzet = list.filter { it.status.equals("Lunas", ignoreCase = true) }
-                .sumOf { it.calculateSubtotal() }
-            val tagihan = list.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }
-                .sumOf { it.calculateSubtotal() }
-            CategoryRevenueSummary(
-                category = catName,
-                count = list.size,
-                omzetLunas = omzet,
-                tagihan = tagihan
-            )
-        }.let { stats ->
-            if (selectedCategoryFilter != "Semua" && stats.none { it.category.equals(selectedCategoryFilter, ignoreCase = true) }) {
-                stats + CategoryRevenueSummary(selectedCategoryFilter, 0, 0L, 0L)
+        val displayNameByKey = linkedMapOf<String, String>()
+        val countByKey = linkedMapOf<String, Int>()
+        val omzetByKey = linkedMapOf<String, Long>()
+        val tagihanByKey = linkedMapOf<String, Long>()
+
+        contextNotas.forEach { nota ->
+            val breakdown = notaBreakdownMap[nota.id]
+            val isLunas = nota.status.equals("Lunas", ignoreCase = true)
+            val isTagihan = nota.status.equals("Tagihan", ignoreCase = true) || nota.status.equals("Piutang", ignoreCase = true)
+
+            if (breakdown != null && breakdown.categorySubtotals.isNotEmpty()) {
+                breakdown.categorySubtotals.forEach { (catName, itemSubtotal) ->
+                    val key = catName.lowercase()
+                    displayNameByKey.putIfAbsent(key, catName)
+                    countByKey[key] = (countByKey[key] ?: 0) + 1
+                    if (isLunas) {
+                        omzetByKey[key] = (omzetByKey[key] ?: 0L) + itemSubtotal
+                    }
+                    if (isTagihan) {
+                        tagihanByKey[key] = (tagihanByKey[key] ?: 0L) + itemSubtotal
+                    }
+                }
             } else {
-                stats
+                val catName = nota.resolvedCategory()
+                val key = catName.lowercase()
+                val sub = nota.calculateSubtotal()
+                displayNameByKey.putIfAbsent(key, catName)
+                countByKey[key] = (countByKey[key] ?: 0) + 1
+                if (isLunas) omzetByKey[key] = (omzetByKey[key] ?: 0L) + sub
+                if (isTagihan) tagihanByKey[key] = (tagihanByKey[key] ?: 0L) + sub
+            }
+        }
+
+        val stats = displayNameByKey.entries.map { (key, displayName) ->
+            CategoryRevenueSummary(
+                category = displayName,
+                count = countByKey[key] ?: 0,
+                omzetLunas = omzetByKey[key] ?: 0L,
+                tagihan = tagihanByKey[key] ?: 0L
+            )
+        }
+
+        stats.let { list ->
+            if (selectedCategoryFilter != "Semua" && list.none { it.category.equals(selectedCategoryFilter, ignoreCase = true) }) {
+                list + CategoryRevenueSummary(selectedCategoryFilter, 0, 0L, 0L)
+            } else {
+                list
             }
         }.sortedWith(
             compareBy<CategoryRevenueSummary> { orderMap[it.category.lowercase()] ?: Int.MAX_VALUE }
@@ -314,23 +370,38 @@ fun HomeScreen(
         )
     }
 
-    val categoryContextNotas = remember(contextNotas, selectedCategoryFilter) {
+    val categoryContextNotas = remember(contextNotas, notaBreakdownMap, selectedCategoryFilter) {
         if (selectedCategoryFilter == "Semua") {
             contextNotas
         } else {
-            contextNotas.filter { it.resolvedCategory().equals(selectedCategoryFilter, ignoreCase = true) }
+            contextNotas.filter { nota ->
+                notaBreakdownMap[nota.id]?.containsCategory(selectedCategoryFilter)
+                    ?: nota.resolvedCategory().equals(selectedCategoryFilter, ignoreCase = true)
+            }
         }
     }
 
-    val totalOmzet = remember(categoryContextNotas) {
-        categoryContextNotas.filter { it.status.equals("Lunas", ignoreCase = true) }.sumOf { nota ->
-            nota.calculateSubtotal()
+    val totalOmzet = remember(categoryContextNotas, notaBreakdownMap, selectedCategoryFilter) {
+        val lunasNotas = categoryContextNotas.filter { it.status.equals("Lunas", ignoreCase = true) }
+        if (selectedCategoryFilter == "Semua") {
+            lunasNotas.sumOf { it.calculateSubtotal() }
+        } else {
+            lunasNotas.sumOf { nota ->
+                notaBreakdownMap[nota.id]?.subtotalFor(selectedCategoryFilter) ?: 0L
+            }
         }
     }
 
-    val totalPiutang = remember(categoryContextNotas) {
-        categoryContextNotas.filter { it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true) }.sumOf { nota ->
-            nota.calculateSubtotal()
+    val totalPiutang = remember(categoryContextNotas, notaBreakdownMap, selectedCategoryFilter) {
+        val tagihanNotas = categoryContextNotas.filter {
+            it.status.equals("Tagihan", ignoreCase = true) || it.status.equals("Piutang", ignoreCase = true)
+        }
+        if (selectedCategoryFilter == "Semua") {
+            tagihanNotas.sumOf { it.calculateSubtotal() }
+        } else {
+            tagihanNotas.sumOf { nota ->
+                notaBreakdownMap[nota.id]?.subtotalFor(selectedCategoryFilter) ?: 0L
+            }
         }
     }
 
@@ -1130,6 +1201,8 @@ fun HomeScreen(
                         val isChecklistExpanded = expandedChecklistNotaIds.contains(nota.id)
                         NotaItemCard(
                             nota = nota,
+                            categoryBreakdown = notaBreakdownMap[nota.id],
+                            selectedCategoryFilter = selectedCategoryFilter,
                             showDetailedItems = queryTokens.isNotEmpty(),
                             isChecklistExpanded = isChecklistExpanded,
                             onToggleChecklistExpand = {
@@ -1259,6 +1332,8 @@ fun HomeSearchBar(
 @Composable
 fun NotaItemCard(
     nota: Nota,
+    categoryBreakdown: NotaCategoryBreakdown? = null,
+    selectedCategoryFilter: String = "Semua",
     showDetailedItems: Boolean = false,
     isChecklistExpanded: Boolean = false,
     onToggleChecklistExpand: () -> Unit = {},
@@ -1313,9 +1388,19 @@ fun NotaItemCard(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    val activeCatSubtotal = if (selectedCategoryFilter != "Semua") {
+                        categoryBreakdown?.subtotalFor(selectedCategoryFilter) ?: 0L
+                    } else {
+                        0L
+                    }
+                    val hasMixedCats = (categoryBreakdown?.orderedCategories?.size ?: 1) > 1
+                    val showCategoryPortion = selectedCategoryFilter != "Semua" &&
+                        (hasMixedCats || (activeCatSubtotal > 0L && activeCatSubtotal != nota.calculateSubtotal()))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
                     ) {
                         Text(
                             nota.customerName,
@@ -1326,11 +1411,20 @@ fun NotaItemCard(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            nota.total,
-                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.5.sp),
-                            color = Color.White
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                nota.total,
+                                style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.5.sp),
+                                color = Color.White
+                            )
+                            if (showCategoryPortion) {
+                                Text(
+                                    text = "$selectedCategoryFilter: Rp ${formatCurrency(activeCatSubtotal)}",
+                                    style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                    color = NotaCategoryEngine.getCategoryAccentColor(selectedCategoryFilter)
+                                )
+                            }
+                        }
                     }
 
                     if (nota.items.isNotEmpty()) {
@@ -1439,20 +1533,50 @@ fun NotaItemCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val notaCategory = nota.resolvedCategory()
-                            val catColor = NotaCategoryEngine.getCategoryAccentColor(notaCategory)
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = catColor.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, catColor.copy(alpha = 0.35f))
+                            val resolvedCategories = categoryBreakdown?.orderedCategories?.takeIf { it.isNotEmpty() }
+                                ?: listOf(nota.resolvedCategory())
+                            val prioritizedCategories = if (
+                                selectedCategoryFilter != "Semua" &&
+                                resolvedCategories.any { it.equals(selectedCategoryFilter, ignoreCase = true) }
                             ) {
-                                Text(
-                                    text = notaCategory,
-                                    style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                    color = catColor,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                                val matched = resolvedCategories.first { it.equals(selectedCategoryFilter, ignoreCase = true) }
+                                listOf(matched) + resolvedCategories.filterNot { it.equals(selectedCategoryFilter, ignoreCase = true) }
+                            } else {
+                                resolvedCategories
+                            }
+                            val visibleCategories = prioritizedCategories.take(2)
+                            val extraCategoryCount = (prioritizedCategories.size - visibleCategories.size).coerceAtLeast(0)
+
+                            visibleCategories.forEach { catName ->
+                                val catColor = NotaCategoryEngine.getCategoryAccentColor(catName)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = catColor.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, catColor.copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        text = catName,
+                                        style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                        color = catColor,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            if (extraCategoryCount > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = ProCardSurfaceLight,
+                                    border = BorderStroke(1.dp, ProBorder)
+                                ) {
+                                    Text(
+                                        text = "+$extraCategoryCount",
+                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                                        color = TextGray,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -1820,6 +1944,7 @@ private fun buildMonthlySalesPoints(
 
 private fun buildCategoryMonthlySalesSeries(
     notas: List<Nota>,
+    notaBreakdownMap: Map<String, NotaCategoryBreakdown>,
     categories: List<String>,
     monthCount: Int
 ): List<com.ekofebri.nota.ui.components.CategoryMonthlySalesSeries> {
@@ -1874,11 +1999,18 @@ private fun buildCategoryMonthlySalesSeries(
         val points = monthBuckets.map { (key, shortLabel, fullLabel) ->
             val catMonthNotas = parsedByMonth[key]
                 .orEmpty()
-                .filter { it.resolvedCategory().equals(category, ignoreCase = true) }
-            val totalAmount = catMonthNotas.sumOf { it.calculateSubtotal() }
+                .filter { nota ->
+                    notaBreakdownMap[nota.id]?.containsCategory(category)
+                        ?: nota.resolvedCategory().equals(category, ignoreCase = true)
+                }
+            val totalAmount = catMonthNotas.sumOf { nota ->
+                notaBreakdownMap[nota.id]?.subtotalFor(category) ?: 0L
+            }
             val lunasAmount = catMonthNotas
                 .filter { it.status.equals("Lunas", ignoreCase = true) }
-                .sumOf { it.calculateSubtotal() }
+                .sumOf { nota ->
+                    notaBreakdownMap[nota.id]?.subtotalFor(category) ?: 0L
+                }
             com.ekofebri.nota.ui.components.MonthlySalesPoint(
                 shortLabel = shortLabel,
                 fullLabel = fullLabel,

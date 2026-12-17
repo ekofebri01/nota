@@ -4,6 +4,13 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.19] — Pemisahan Omzet per Kategori Barang (2026-12-17)
+- **Omzet & Tagihan Terpisah per Item Barang**: Menambahkan pemecahan kategori hingga level tiap item dalam nota (`NotaCategoryBreakdown`) untuk **Ringkasan Keuangan**, pill kategori, dan **Grafik Penjualan Bulanan** agar nota yang berisi barang campuran (misalnya Tembakau, Papir, dan Filter sekaligus) menyumbang nominal tepat ke kategorinya masing-masing tanpa tercampur.
+- **Prioritas Master Produk lalu Kata Kunci**: Kategori tiap item dibaca secara dinamis dari **Master Produk** terlebih dahulu sebelum mencocokkan **Aturan Kata Kunci**, sekaligus mencegah produk baru yang otomatis tercatat mewarisi kategori dari item lain di nota yang sama.
+- **Filter & Kartu Riwayat Multi-Kategori**: Saat memilih filter satu kategori, **Riwayat Nota** tetap menampilkan seluruh nota terkait lengkap dengan badge multi-kategori dan label porsi rupiah kategori tersebut, sementara **Total Omzet Lunas** dan **Total Tagihan** menghitung khusus subtotal item kategori yang dipilih.
+
+---
+
 ## [v1.9.18] — Pembaruan Aplikasi (2026-12-17)
 - feat(nota): add decimal quantity and quick fraction chips support
 

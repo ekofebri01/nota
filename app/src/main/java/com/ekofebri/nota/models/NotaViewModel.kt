@@ -323,9 +323,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.18"
+        pInfo.versionName ?: "1.9.19"
     } catch (e: Exception) {
-        "1.9.18"
+        "1.9.19"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -843,7 +843,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                                     val inferredCat = NotaCategoryEngine.inferProductCategory(
                                         productName = cleanName,
                                         rules = activeRules,
-                                        fallback = resolvedCategory.ifBlank { NotaCategoryEngine.DEFAULT_FALLBACK_CATEGORY }
+                                        fallback = NotaCategoryEngine.getFallbackCategory(activeRules)
                                     )
                                     val prodId = "PROD_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
                                     val code = "PRD-${cleanName.take(3).uppercase()}-${System.currentTimeMillis().toString().takeLast(3)}"
@@ -1237,7 +1237,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                             val inferredCat = NotaCategoryEngine.inferProductCategory(
                                 productName = cleanName,
                                 rules = _categoryRules.value,
-                                fallback = entity.category.trim().ifBlank { NotaCategoryEngine.DEFAULT_FALLBACK_CATEGORY }
+                                fallback = NotaCategoryEngine.getFallbackCategory(_categoryRules.value)
                             )
                             newEntities.add(
                                 ProductEntity(
