@@ -102,7 +102,9 @@ import com.ekofebri.nota.models.isFullyDone
 import com.ekofebri.nota.models.isPartiallyDone
 import com.ekofebri.nota.models.parsedTotalQty
 import com.ekofebri.nota.models.resolvedDoneQty
+import com.ekofebri.nota.ui.components.DatePickerMode
 import com.ekofebri.nota.ui.components.NotaChecklistItemRow
+import com.ekofebri.nota.ui.components.ThemedDatePickerDialog
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentCyan
@@ -120,6 +122,10 @@ import com.ekofebri.nota.ui.theme.TextGray
 import com.ekofebri.nota.ui.theme.TextMuted
 import com.ekofebri.nota.utils.NotaCategoryBreakdown
 import com.ekofebri.nota.utils.NotaCategoryEngine
+import com.ekofebri.nota.utils.NotaDateUtils
+
+private val HOME_WHITESPACE_REGEX = Regex("\\s+")
+private val HOME_DIGITS_ONLY_REGEX = Regex("[^0-9]")
 
 private data class CategoryRevenueSummary(
     val category: String,
@@ -155,6 +161,7 @@ fun HomeScreen(
     var expandedChecklistNotaIds by remember { mutableStateOf(setOf<String>()) }
     var isSalesChartExpanded by remember { mutableStateOf(false) }
     var chartMonthCount by remember { mutableIntStateOf(6) }
+    var showPeriodDatePicker by remember { mutableStateOf(false) }
     var selectedChartCategoryFilter by remember {
         mutableStateOf(com.ekofebri.nota.ui.components.CHART_FILTER_ALL_CATEGORIES)
     }
@@ -162,8 +169,9 @@ fun HomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
-    val monthlySalesPoints = remember(notas, chartMonthCount) {
-        buildMonthlySalesPoints(notas = notas, monthCount = chartMonthCount)
+    val monthlySalesPoints = remember(isSalesChartExpanded, notas, chartMonthCount) {
+        if (!isSalesChartExpanded) emptyList()
+        else buildMonthlySalesPoints(notas = notas, monthCount = chartMonthCount)
     }
 
     LaunchedEffect(selectedCategoryFilter) {
@@ -190,24 +198,24 @@ fun HomeScreen(
     }
 
     val periodLabel = remember(selectedDateFilter, dateOffset, targetCalendar) {
-        val idLocale = java.util.Locale("id", "ID")
+        val millis = targetCalendar.timeInMillis
         when (selectedDateFilter) {
             "Harian" -> {
-                val formatted = java.text.SimpleDateFormat("dd MMM yyyy", idLocale).format(targetCalendar.time)
+                val formatted = NotaDateUtils.formatShortDate(millis)
                 when (dateOffset) {
                     0 -> "Hari Ini ($formatted)"
                     -1 -> "Kemarin ($formatted)"
                     1 -> "Besok ($formatted)"
-                    else -> java.text.SimpleDateFormat("EEE, dd MMM yyyy", idLocale).format(targetCalendar.time)
+                    else -> NotaDateUtils.formatDayWithShortName(millis)
                 }
             }
             "Bulanan" -> {
-                val formatted = java.text.SimpleDateFormat("MMM yyyy", idLocale).format(targetCalendar.time)
+                val formatted = NotaDateUtils.formatShortMonthYear(millis)
                 when (dateOffset) {
                     0 -> "Bulan Ini ($formatted)"
                     -1 -> "Bulan Kemarin ($formatted)"
                     1 -> "Bulan Depan ($formatted)"
-                    else -> java.text.SimpleDateFormat("MMMM yyyy", idLocale).format(targetCalendar.time)
+                    else -> NotaDateUtils.formatFullMonthYear(millis)
                 }
             }
             "Tahunan" -> {
@@ -224,7 +232,7 @@ fun HomeScreen(
     }
 
     val queryTokens = remember(searchQuery) {
-        searchQuery.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        searchQuery.trim().lowercase().split(HOME_WHITESPACE_REGEX).filter { it.isNotEmpty() }
     }
 
     val targetYear = targetCalendar.get(java.util.Calendar.YEAR)
@@ -301,8 +309,9 @@ fun HomeScreen(
         NotaCategoryEngine.collectAvailableCategories(categoryRules, notas, products)
     }
 
-    val categoryMonthlySalesSeries = remember(notas, notaBreakdownMap, availableCategories, chartMonthCount) {
-        buildCategoryMonthlySalesSeries(
+    val categoryMonthlySalesSeries = remember(isSalesChartExpanded, notas, notaBreakdownMap, availableCategories, chartMonthCount) {
+        if (!isSalesChartExpanded) emptyList()
+        else buildCategoryMonthlySalesSeries(
             notas = notas,
             notaBreakdownMap = notaBreakdownMap,
             categories = availableCategories,
@@ -910,14 +919,16 @@ fun HomeScreen(
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable(enabled = dateOffset != 0) { dateOffset = 0 }
-                                        .padding(vertical = 3.dp),
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { showPeriodDatePicker = true }
+                                        .testTag("period_date_picker_trigger")
+                                        .padding(vertical = 4.dp, horizontal = 4.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.DateRange,
-                                        contentDescription = null,
+                                        contentDescription = "Pilih tanggal periode",
                                         tint = AccentBlue,
                                         modifier = Modifier.size(13.dp)
                                     )
@@ -933,16 +944,21 @@ fun HomeScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (dateOffset != 0) {
-                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .clickable { dateOffset = 0 }
+                                                .testTag("period_reset_button"),
                                             shape = RoundedCornerShape(4.dp),
-                                            color = AccentBlue.copy(alpha = 0.2f)
+                                            color = AccentBlue.copy(alpha = 0.2f),
+                                            border = BorderStroke(0.8.dp, AccentBlue.copy(alpha = 0.45f))
                                         ) {
                                             Text(
                                                 text = "Reset",
                                                 style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                                                 color = Color(0xFF93C5FD),
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                             )
                                         }
                                     }
@@ -963,6 +979,54 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
+
+                    if (showPeriodDatePicker && selectedDateFilter != "All Time") {
+                        val pickerMode = when (selectedDateFilter) {
+                            "Bulanan" -> DatePickerMode.MONTH
+                            "Tahunan" -> DatePickerMode.YEAR
+                            else -> DatePickerMode.DAY
+                        }
+                        val pickerTitle = when (selectedDateFilter) {
+                            "Bulanan" -> "Pilih Bulan Riwayat"
+                            "Tahunan" -> "Pilih Tahun Riwayat"
+                            else -> "Pilih Tanggal Riwayat"
+                        }
+                        ThemedDatePickerDialog(
+                            initialMillis = targetCalendar.timeInMillis,
+                            title = pickerTitle,
+                            mode = pickerMode,
+                            showYesterdayShortcut = selectedDateFilter == "Harian",
+                            onDismiss = { showPeriodDatePicker = false },
+                            onConfirmMillis = { chosenMillis ->
+                                val todayCal = java.util.Calendar.getInstance().apply {
+                                    set(java.util.Calendar.HOUR_OF_DAY, 12)
+                                    set(java.util.Calendar.MINUTE, 0)
+                                    set(java.util.Calendar.SECOND, 0)
+                                    set(java.util.Calendar.MILLISECOND, 0)
+                                }
+                                val chosenCal = java.util.Calendar.getInstance().apply {
+                                    timeInMillis = chosenMillis
+                                    set(java.util.Calendar.HOUR_OF_DAY, 12)
+                                    set(java.util.Calendar.MINUTE, 0)
+                                    set(java.util.Calendar.SECOND, 0)
+                                    set(java.util.Calendar.MILLISECOND, 0)
+                                }
+                                dateOffset = when (selectedDateFilter) {
+                                    "Bulanan" -> {
+                                        val yearDiff = chosenCal.get(java.util.Calendar.YEAR) - todayCal.get(java.util.Calendar.YEAR)
+                                        val monthDiff = chosenCal.get(java.util.Calendar.MONTH) - todayCal.get(java.util.Calendar.MONTH)
+                                        yearDiff * 12 + monthDiff
+                                    }
+                                    "Tahunan" -> chosenCal.get(java.util.Calendar.YEAR) - todayCal.get(java.util.Calendar.YEAR)
+                                    else -> {
+                                        val diffMs = chosenCal.timeInMillis - todayCal.timeInMillis
+                                        kotlin.math.round(diffMs / 86_400_000.0).toInt()
+                                    }
+                                }
+                                showPeriodDatePicker = false
+                            }
+                        )
                     }
 
                     // Status Filter
@@ -1897,25 +1961,19 @@ fun getPaymentIcon(paymentCategory: String): ImageVector {
     }
 }
 
-fun formatCurrency(amount: Long): String {
-    return try {
-        java.text.NumberFormat.getInstance(java.util.Locale("id", "ID")).format(amount)
-    } catch (e: Exception) {
-        amount.toString()
-    }
-}
+fun formatCurrency(amount: Long): String = NotaDateUtils.formatCurrency(amount)
 
 fun Nota.calculateSubtotal(): Long {
     if (subtotal > 0L) return subtotal
     if (items.isNotEmpty()) {
         val sum = items.sumOf { item ->
-            val price = item.price.trim().replace(Regex("[^0-9]"), "").toLongOrNull() ?: 0L
+            val price = item.price.trim().replace(HOME_DIGITS_ONLY_REGEX, "").toLongOrNull() ?: 0L
             calculateItemSubtotal(item.quantity.ifBlank { "1" }, price)
         }
         if (sum > 0L) return sum
     }
     val totalVal = try {
-        total.replace(Regex("[^0-9]"), "").toLong()
+        total.replace(HOME_DIGITS_ONLY_REGEX, "").toLong()
     } catch (e: Exception) { 0L }
     return (totalVal - shippingCost + discount).coerceAtLeast(0L)
 }
@@ -2053,53 +2111,5 @@ private fun buildCategoryMonthlySalesSeries(
 }
 
 internal fun parseNotaToCalendar(dateStr: String, notaId: String = ""): java.util.Calendar? {
-    val clean = dateStr.trim()
-    val formats = listOf(
-        "dd MMM yyyy",
-        "dd MMMM yyyy",
-        "d MMM yyyy",
-        "d MMMM yyyy",
-        "yyyy-MM-dd",
-        "dd/MM/yyyy",
-        "dd-MM-yyyy"
-    )
-    val locales = listOf(
-        java.util.Locale("id", "ID"),
-        java.util.Locale.US,
-        java.util.Locale.getDefault()
-    )
-    if (clean.isNotEmpty()) {
-        for (f in formats) {
-            for (loc in locales) {
-                try {
-                    val sdf = java.text.SimpleDateFormat(f, loc)
-                    sdf.isLenient = true
-                    val parsed = sdf.parse(clean)
-                    if (parsed != null) {
-                        return java.util.Calendar.getInstance().apply { time = parsed }
-                    }
-                } catch (_: Exception) {}
-            }
-        }
-        val noDot = clean.replace(".", "")
-        if (noDot != clean) {
-            for (f in formats) {
-                for (loc in locales) {
-                    try {
-                        val sdf = java.text.SimpleDateFormat(f, loc)
-                        sdf.isLenient = true
-                        val parsed = sdf.parse(noDot)
-                        if (parsed != null) {
-                            return java.util.Calendar.getInstance().apply { time = parsed }
-                        }
-                    } catch (_: Exception) {}
-                }
-            }
-        }
-    }
-    val timestamp = notaId.removePrefix("NOTA_").toLongOrNull()
-    if (timestamp != null && timestamp > 0L) {
-        return java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
-    }
-    return null
+    return NotaDateUtils.parseNotaToCalendar(dateStr, notaId)
 }

@@ -16,10 +16,6 @@ import com.ekofebri.nota.service.NotificationActionService
 import com.ekofebri.nota.ui.navigation.NotaApp
 import com.ekofebri.nota.ui.theme.NotaTheme
 import com.ekofebri.nota.utils.FontManager
-import com.ekofebri.nota.utils.ShortcutSyncHelper
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -43,10 +39,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val appCtx = applicationContext
-        lifecycleScope.launch(Dispatchers.IO) {
-            ShortcutSyncHelper.syncShortcuts(appCtx)
-        }
         pendingQuickAction = resolveQuickAction(intent)
         val viewModel = ViewModelProvider(this)[NotaViewModel::class.java]
         setContent {

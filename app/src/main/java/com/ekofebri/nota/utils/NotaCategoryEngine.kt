@@ -36,6 +36,10 @@ object NotaCategoryEngine {
 
     val LEGACY_UMUM_KEYWORDS = setOf("tembakau samsu", "papir samsu", "filter", "lem")
 
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val NON_ALNUM_EDGE_REGEX = Regex("^[^\\p{L}0-9]+|[^\\p{L}0-9]+$")
+    private val DIGITS_ONLY_REGEX = Regex("[^0-9]")
+
     fun defaultRules(): List<NotaCategoryRule> = listOf(
         NotaCategoryRule(
             id = "rule_tingwe",
@@ -96,8 +100,8 @@ object NotaCategoryEngine {
     ): String? {
         val trimmed = itemName.trim()
         if (trimmed.isEmpty()) return null
-        val firstToken = trimmed.split(Regex("\\s+")).firstOrNull().orEmpty()
-        val cleanToken = firstToken.replace(Regex("^[^\\p{L}0-9]+|[^\\p{L}0-9]+$"), "")
+        val firstToken = trimmed.split(WHITESPACE_REGEX).firstOrNull().orEmpty()
+        val cleanToken = firstToken.replace(NON_ALNUM_EDGE_REGEX, "")
         if (cleanToken.length < 2 || !cleanToken.first().isLetter()) return null
 
         val lower = cleanToken.lowercase()
@@ -159,7 +163,7 @@ object NotaCategoryEngine {
             val key = resolvedCat.lowercase()
             canonicalNames.putIfAbsent(key, resolvedCat)
 
-            val price = item.price.trim().replace(Regex("[^0-9]"), "").toLongOrNull() ?: 0L
+            val price = item.price.trim().replace(DIGITS_ONLY_REGEX, "").toLongOrNull() ?: 0L
             val itemSubtotal = if (price > 0L) {
                 calculateItemSubtotal(item.quantity.ifBlank { "1" }, price)
             } else {
@@ -212,7 +216,7 @@ object NotaCategoryEngine {
             )
             val key = cat.lowercase()
             displayByKey.putIfAbsent(key, cat)
-            val price = item.price.trim().replace(Regex("[^0-9]"), "").toLongOrNull() ?: 0L
+            val price = item.price.trim().replace(DIGITS_ONLY_REGEX, "").toLongOrNull() ?: 0L
             val sub = if (price > 0L) calculateItemSubtotal(item.quantity.ifBlank { "1" }, price) else 1L
             weightByKey[key] = (weightByKey[key] ?: 0L) + sub
         }
@@ -295,7 +299,7 @@ object NotaCategoryEngine {
     }
 
     private fun normalizeText(text: String): String {
-        return text.trim().lowercase().replace(Regex("\\s+"), " ")
+        return text.trim().lowercase().replace(WHITESPACE_REGEX, " ")
     }
 
     fun getCategoryAccentColor(category: String): Color {

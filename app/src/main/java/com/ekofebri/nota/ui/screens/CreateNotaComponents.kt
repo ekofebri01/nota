@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import android.app.DatePickerDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -95,7 +94,9 @@ import com.ekofebri.nota.models.formatQuantityAmount
 import com.ekofebri.nota.models.formatQuantityDisplay
 import com.ekofebri.nota.models.parseQuantityAmount
 import com.ekofebri.nota.models.sanitizeDecimalInput
+import com.ekofebri.nota.ui.components.DatePickerMode
 import com.ekofebri.nota.ui.components.NotaTextField
+import com.ekofebri.nota.ui.components.ThemedDatePickerDialog
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentCyan
@@ -110,21 +111,10 @@ import com.ekofebri.nota.ui.theme.ProCardSurfaceLight
 import com.ekofebri.nota.ui.theme.TextGray
 import com.ekofebri.nota.ui.theme.TextMuted
 import com.ekofebri.nota.utils.NotaCategoryEngine
-import androidx.compose.ui.platform.LocalContext
+import com.ekofebri.nota.utils.NotaDateUtils
 import kotlinx.coroutines.delay
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
-private fun formatNumber(amount: Long): String {
-    return try {
-        NumberFormat.getInstance(Locale("id", "ID")).format(amount)
-    } catch (e: Exception) {
-        amount.toString()
-    }
-}
+private fun formatNumber(amount: Long): String = NotaDateUtils.formatCurrency(amount)
 
 @Composable
 fun DateSection(
@@ -133,56 +123,34 @@ fun DateSection(
     referenceCode: String = "",
     onReferenceCodeChange: (String) -> Unit = {}
 ) {
-    val context = LocalContext.current
+    var showDatePickerDialog by remember { mutableStateOf(false) }
     val todayStr = remember {
-        SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(Date())
+        NotaDateUtils.formatShortDate(System.currentTimeMillis())
     }
     val yesterdayStr = remember {
-        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
-        SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(cal.time)
+        NotaDateUtils.formatShortDate(NotaDateUtils.yesterdayStartMillis())
     }
 
     val displayFullDate = remember(selectedDate) {
-        try {
-            val parsed = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).parse(selectedDate)
-                ?: SimpleDateFormat("dd MMM yyyy", Locale.US).parse(selectedDate)
-            if (parsed != null) {
-                SimpleDateFormat("EEEE, dd MMMM yyyy", Locale("id", "ID")).format(parsed)
-            } else {
-                selectedDate
-            }
-        } catch (e: Exception) {
-            selectedDate
-        }
+        NotaDateUtils.formatFullIndonesianDate(selectedDate)
     }
 
-    val openDatePicker = {
-        val calendar = Calendar.getInstance()
-        try {
-            val parsed = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).parse(selectedDate)
-                ?: SimpleDateFormat("dd MMM yyyy", Locale.US).parse(selectedDate)
-            if (parsed != null) {
-                calendar.time = parsed
-            }
-        } catch (e: Exception) {
-            // fallback
-        }
+    val selectedDateMillis = remember(selectedDate) {
+        NotaDateUtils.parseDateStringToMillis(selectedDate) ?: System.currentTimeMillis()
+    }
 
-        DatePickerDialog(
-            context,
-            { _, year, month, dayOfMonth ->
-                val cal = Calendar.getInstance().apply {
-                    set(Calendar.YEAR, year)
-                    set(Calendar.MONTH, month)
-                    set(Calendar.DAY_OF_MONTH, dayOfMonth)
-                }
-                val formatted = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(cal.time)
-                onDateChange(formatted)
-            },
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH)
-        ).show()
+    if (showDatePickerDialog) {
+        ThemedDatePickerDialog(
+            initialMillis = selectedDateMillis,
+            title = "Pilih Tanggal Nota",
+            mode = DatePickerMode.DAY,
+            showYesterdayShortcut = true,
+            onDismiss = { showDatePickerDialog = false },
+            onConfirmMillis = { chosenMillis ->
+                onDateChange(NotaDateUtils.formatShortDate(chosenMillis))
+                showDatePickerDialog = false
+            }
+        )
     }
 
     Card(
@@ -222,7 +190,9 @@ fun DateSection(
                 }
 
                 Surface(
-                    modifier = Modifier.clickable { openDatePicker() },
+                    modifier = Modifier
+                        .clickable { showDatePickerDialog = true }
+                        .testTag("create_nota_date_button"),
                     shape = RoundedCornerShape(8.dp),
                     color = AccentBlue.copy(alpha = 0.18f),
                     border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.4f))
@@ -254,7 +224,8 @@ fun DateSection(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { openDatePicker() },
+                    .clickable { showDatePickerDialog = true }
+                    .testTag("create_nota_date_card"),
                 shape = RoundedCornerShape(12.dp),
                 color = ProCardSurfaceLight,
                 border = BorderStroke(1.dp, com.ekofebri.nota.ui.theme.CardBorderGradient)

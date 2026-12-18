@@ -155,38 +155,6 @@ fun QuickNotaPickerSheet(
         onDismiss()
     }
 
-    val filteredNotas = remember(notas, searchQuery) {
-        val q = searchQuery.trim().lowercase()
-        val defaultRules = com.ekofebri.nota.utils.NotaCategoryEngine.defaultRules()
-        val base = if (q.isEmpty()) {
-            notas
-        } else {
-            notas.filter { nota ->
-                val itemCats = com.ekofebri.nota.utils.NotaCategoryEngine.breakdownNotaRevenueByCategory(
-                    nota = nota,
-                    sortedRules = defaultRules
-                ).orderedCategories
-                nota.customerName.lowercase().contains(q) ||
-                    nota.referenceCode.lowercase().contains(q) ||
-                    nota.date.lowercase().contains(q) ||
-                    nota.total.lowercase().contains(q) ||
-                    nota.notes.lowercase().contains(q) ||
-                    nota.resolvedCategory().lowercase().contains(q) ||
-                    itemCats.any { it.lowercase().contains(q) } ||
-                    nota.items.any { it.name.lowercase().contains(q) }
-            }
-        }
-        base.sortedByDescending { notaSortKey(it) }
-    }
-
-    val groupedNotas = remember(filteredNotas, selectedGroupBy, searchQuery) {
-        buildQuickPickerGroups(
-            notas = filteredNotas,
-            groupBy = selectedGroupBy,
-            searchQuery = searchQuery
-        )
-    }
-
     FloatingWindowOverlay(
         visible = visible,
         onDismiss = onDismiss,
@@ -196,6 +164,38 @@ fun QuickNotaPickerSheet(
         scrimAlpha = scrimAlpha,
         windowTestTag = "quick_nota_picker_window"
     ) {
+        val filteredNotas = remember(notas, searchQuery) {
+            val q = searchQuery.trim().lowercase()
+            val defaultRules = com.ekofebri.nota.utils.NotaCategoryEngine.defaultRules()
+            val base = if (q.isEmpty()) {
+                notas
+            } else {
+                notas.filter { nota ->
+                    val itemCats = com.ekofebri.nota.utils.NotaCategoryEngine.breakdownNotaRevenueByCategory(
+                        nota = nota,
+                        sortedRules = defaultRules
+                    ).orderedCategories
+                    nota.customerName.lowercase().contains(q) ||
+                        nota.referenceCode.lowercase().contains(q) ||
+                        nota.date.lowercase().contains(q) ||
+                        nota.total.lowercase().contains(q) ||
+                        nota.notes.lowercase().contains(q) ||
+                        nota.resolvedCategory().lowercase().contains(q) ||
+                        itemCats.any { it.lowercase().contains(q) } ||
+                        nota.items.any { it.name.lowercase().contains(q) }
+                }
+            }
+            base.sortedByDescending { notaSortKey(it) }
+        }
+
+        val groupedNotas = remember(filteredNotas, selectedGroupBy, searchQuery) {
+            buildQuickPickerGroups(
+                notas = filteredNotas,
+                groupBy = selectedGroupBy,
+                searchQuery = searchQuery
+            )
+        }
+
         AnimatedContent(
             targetState = activePreviewNota,
             transitionSpec = {

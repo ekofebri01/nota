@@ -93,6 +93,7 @@ import com.ekofebri.nota.ui.theme.ProCardSurfaceLight
 import com.ekofebri.nota.ui.theme.TextGray
 import com.ekofebri.nota.ui.theme.TextMuted
 import com.ekofebri.nota.utils.NotaCategoryEngine
+import com.ekofebri.nota.utils.NotaDateUtils
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -380,13 +381,15 @@ private fun CreateNotaFloatingBody(
     var phoneNumber by remember { mutableStateOf(notaToEdit?.phoneNumber ?: "") }
     var address by remember { mutableStateOf(notaToEdit?.address ?: "") }
 
-    // 4. Saran produk yang biasa dibeli pelanggan saat ini (urut: paling sering dibeli, lalu transaksi terbaru)
-    val matchedCustomerHistory = remember(savedNotas, masterProducts, customerName) {
-        resolveCustomerProductHistory(
-            customerName = customerName,
+    // 4. Indeks saran produk per pelanggan dibangun sekali per perubahan riwayat nota/produk
+    val customerHistoryIndex = remember(savedNotas, masterProducts) {
+        buildCustomerProductHistoryIndex(
             savedNotas = savedNotas,
             masterProducts = masterProducts
         )
+    }
+    val matchedCustomerHistory = remember(customerHistoryIndex, customerName) {
+        customerHistoryIndex.resolve(customerName)
     }
     val matchedCustomerLabel = matchedCustomerHistory?.first ?: ""
     val customerProductSuggestions = matchedCustomerHistory?.second ?: emptyList()
@@ -1031,60 +1034,60 @@ private data class CustomerProductAggregator(
     var lastRecencyScore: Long
 )
 
-private fun resolveCustomerProductHistory(
-    customerName: String,
-    savedNotas: List<Nota>,
-    masterProducts: List<Product>
-): Pair<String, List<CustomerProductSuggestion>>? {
-    val query = customerName.trim()
-    if (query.isEmpty() || savedNotas.isEmpty()) return null
+private class CustomerProductHistoryIndex(
+    private val entriesByKey: Map<String, Pair<String, List<CustomerProductSuggestion>>>
+) {
+    private val normalizedKeys = entriesByKey.keys.toList()
 
-    // 1. Prioritaskan kecocokan nama persis (case-insensitive)
-    val indexedNotas = savedNotas.mapIndexed { idx, nota -> idx to nota }
-    var matchedIndexed = indexedNotas.filter { (_, nota) ->
-        nota.customerName.trim().equals(query, ignoreCase = true)
-    }
+    fun resolve(customerName: String): Pair<String, List<CustomerProductSuggestion>>? {
+        val query = customerName.trim()
+        if (query.isEmpty() || entriesByKey.isEmpty()) return null
+        val lowerQuery = query.lowercase()
 
-    // 2. Jika belum persis namun query >= 2 huruf dan mengerucut ke tepat 1 nama pelanggan di riwayat
-    if (matchedIndexed.isEmpty() && query.length >= 2) {
-        val partialMatches = indexedNotas.filter { (_, nota) ->
-            nota.customerName.trim().contains(query, ignoreCase = true)
-        }
-        val distinctCustomers = partialMatches
-            .map { it.second.customerName.trim().lowercase() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-        if (distinctCustomers.size == 1) {
-            matchedIndexed = partialMatches
-        }
-    }
+        // 1. Kecocokan persis O(1)
+        entriesByKey[lowerQuery]?.let { return it }
 
-    if (matchedIndexed.isEmpty()) return null
-
-    val matchedDisplayName = matchedIndexed.first().second.customerName.trim()
-    val masterByKey = masterProducts.associateBy { it.name.trim().lowercase() }
-    val idDateFormat = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID"))
-    val usDateFormat = SimpleDateFormat("dd MMM yyyy", Locale.US)
-
-    fun parseDateDay(dateText: String): Long {
-        val parsed = try {
-            idDateFormat.parse(dateText) ?: usDateFormat.parse(dateText)
-        } catch (_: Exception) {
-            try {
-                usDateFormat.parse(dateText)
-            } catch (_: Exception) {
-                null
+        // 2. Kecocokan parsial bila query >= 2 huruf dan hanya cocok dengan tepat 1 nama pelanggan
+        if (lowerQuery.length >= 2) {
+            var matchedKey: String? = null
+            for (key in normalizedKeys) {
+                if (key.contains(lowerQuery)) {
+                    if (matchedKey != null) {
+                        return null
+                    }
+                    matchedKey = key
+                }
+            }
+            if (matchedKey != null) {
+                return entriesByKey[matchedKey]
             }
         }
-        return (parsed?.time ?: 0L) / 86_400_000L
+        return null
     }
+}
 
-    val aggregated = LinkedHashMap<String, CustomerProductAggregator>()
+private fun buildCustomerProductHistoryIndex(
+    savedNotas: List<Nota>,
+    masterProducts: List<Product>
+): CustomerProductHistoryIndex {
+    if (savedNotas.isEmpty()) return CustomerProductHistoryIndex(emptyMap())
+
+    val masterByKey = masterProducts.associateBy { it.name.trim().lowercase() }
     val totalCount = savedNotas.size
 
-    matchedIndexed.forEach { (listIndex, nota) ->
+    val displayNames = HashMap<String, String>()
+    val aggregatedByCustomer = HashMap<String, LinkedHashMap<String, CustomerProductAggregator>>()
+
+    savedNotas.forEachIndexed { listIndex, nota ->
+        val rawCustomer = nota.customerName.trim()
+        if (rawCustomer.isEmpty()) return@forEachIndexed
+        val customerKey = rawCustomer.lowercase()
+        displayNames.putIfAbsent(customerKey, rawCustomer)
+
+        val aggregated = aggregatedByCustomer.getOrPut(customerKey) { LinkedHashMap() }
         val orderRank = (totalCount - listIndex).coerceAtLeast(0).toLong()
-        val recencyScore = parseDateDay(nota.date) * 100_000L + orderRank
+        val parsedDay = (NotaDateUtils.parseDateStringToMillis(nota.date) ?: 0L) / 86_400_000L
+        val recencyScore = parsedDay * 100_000L + orderRank
         val seenInThisNota = HashSet<String>()
 
         nota.items.forEach { item ->
@@ -1125,27 +1128,31 @@ private fun resolveCustomerProductHistory(
         }
     }
 
-    if (aggregated.isEmpty()) return null
-
-    val sortedSuggestions = aggregated.entries.map { (key, agg) ->
-        val fallbackMaster = masterByKey[key]
-        val resolvedPrice = agg.lastPrice.ifEmpty {
-            fallbackMaster?.price?.takeIf { it > 0L }?.toString() ?: ""
-        }
-        val resolvedUnit = agg.lastUnit.ifEmpty {
-            fallbackMaster?.unit?.ifBlank { "Pack" } ?: "Pack"
-        }
-        CustomerProductSuggestion(
-            name = agg.displayName,
-            unit = resolvedUnit,
-            price = resolvedPrice,
-            purchaseCount = agg.purchaseCount,
-            lastRecencyScore = agg.lastRecencyScore
+    val indexMap = HashMap<String, Pair<String, List<CustomerProductSuggestion>>>(aggregatedByCustomer.size)
+    aggregatedByCustomer.forEach { (customerKey, aggregated) ->
+        if (aggregated.isEmpty()) return@forEach
+        val sortedSuggestions = aggregated.entries.map { (key, agg) ->
+            val fallbackMaster = masterByKey[key]
+            val resolvedPrice = agg.lastPrice.ifEmpty {
+                fallbackMaster?.price?.takeIf { it > 0L }?.toString() ?: ""
+            }
+            val resolvedUnit = agg.lastUnit.ifEmpty {
+                fallbackMaster?.unit?.ifBlank { "Pack" } ?: "Pack"
+            }
+            CustomerProductSuggestion(
+                name = agg.displayName,
+                unit = resolvedUnit,
+                price = resolvedPrice,
+                purchaseCount = agg.purchaseCount,
+                lastRecencyScore = agg.lastRecencyScore
+            )
+        }.sortedWith(
+            compareByDescending<CustomerProductSuggestion> { it.purchaseCount }
+                .thenByDescending { it.lastRecencyScore }
         )
-    }.sortedWith(
-        compareByDescending<CustomerProductSuggestion> { it.purchaseCount }
-            .thenByDescending { it.lastRecencyScore }
-    )
+        val display = displayNames[customerKey] ?: customerKey
+        indexMap[customerKey] = display to sortedSuggestions
+    }
 
-    return matchedDisplayName to sortedSuggestions
+    return CustomerProductHistoryIndex(indexMap)
 }

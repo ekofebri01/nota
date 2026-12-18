@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.22",
+    "icon": "date_range",
+    "title": "Optimasi Performa Menyeluruh & Kalender Kustom Bertema (v1.9.22)",
+    "description": "Aplikasi jauh lebih ringan dan responsif berkat pemrosesan data transaksi di latar belakang, cache tanggal & regex, indeks riwayat pelanggan instan saat mengetik di Buat Nota, menjaga posisi gulir Beranda saat kembali dari detail nota, serta penundaan auto-backup ZIP otomatis 2 detik setelah perubahan selesai. Pemilih tanggal di Buat Nota dan filter periode Beranda juga hadir dengan kalender kustom penuh sesuai tema aplikasi."
+  },
+  {
     "version": "1.9.21",
     "icon": "star",
     "title": "Kategori Murni Kata Pertama & Ringkasan Panel Spiral (v1.9.21)",

@@ -270,6 +270,41 @@ fun NotaApp(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.ambientGlow(),
+            containerColor = NotaTheme.colors.backgroundMain,
+            topBar = {
+                MainAppBar(
+                    title = "Nota Kasir",
+                    appVersion = viewModel.currentAppVersion,
+                    onLogoClick = { showSideDrawer = true }
+                )
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier.padding(innerPadding)) {
+                HomeScreen(
+                    notas = notas,
+                    products = products,
+                    categoryRules = categoryRules,
+                    onNotaClick = { selectedNota = it },
+                    onCreateNotaClick = {
+                        cachedNotaToEdit = null
+                        showCreateNota = true
+                    },
+                    defaultDateFilter = defaultDateFilter,
+                    updateInfo = if (updateBannerDismissed) null else updateInfo,
+                    downloadState = updateDownloadState,
+                    onUpdateClick = { viewModel.showUpdateDialog() },
+                    onDismissUpdate = { viewModel.dismissUpdateBanner() },
+                    onToggleItemDone = { notaId, index -> viewModel.toggleNotaItemDone(notaId, index) },
+                    onSetItemDoneQuantity = { notaId, index, doneQty -> viewModel.setNotaItemDoneQuantity(notaId, index, doneQty) },
+                    onSetAllItemsDone = { notaId, allDone -> viewModel.setAllNotaItemsDone(notaId, allDone) },
+                    onTogglePickedUp = { notaId, isPickedUp -> viewModel.updateNotaPickedUp(notaId, isPickedUp) },
+                    onTogglePaymentStatus = { notaId, newStatus -> viewModel.updateNotaStatus(notaId, newStatus) }
+                )
+            }
+        }
+
         if (selectedNota != null) {
             val currentNota = notas.find { it.id == selectedNota!!.id } ?: selectedNota!!
             DetailNotaScreen(
@@ -282,41 +317,6 @@ fun NotaApp(
                     selectedNota = null
                 }
             )
-        } else {
-            Scaffold(
-                modifier = Modifier.ambientGlow(),
-                containerColor = NotaTheme.colors.backgroundMain,
-                topBar = {
-                    MainAppBar(
-                        title = "Nota Kasir",
-                        appVersion = viewModel.currentAppVersion,
-                        onLogoClick = { showSideDrawer = true }
-                    )
-                }
-            ) { innerPadding ->
-                Box(modifier = Modifier.padding(innerPadding)) {
-                    HomeScreen(
-                        notas = notas,
-                        products = products,
-                        categoryRules = categoryRules,
-                        onNotaClick = { selectedNota = it },
-                        onCreateNotaClick = {
-                            cachedNotaToEdit = null
-                            showCreateNota = true
-                        },
-                        defaultDateFilter = defaultDateFilter,
-                        updateInfo = if (updateBannerDismissed) null else updateInfo,
-                        downloadState = updateDownloadState,
-                        onUpdateClick = { viewModel.showUpdateDialog() },
-                        onDismissUpdate = { viewModel.dismissUpdateBanner() },
-                        onToggleItemDone = { notaId, index -> viewModel.toggleNotaItemDone(notaId, index) },
-                        onSetItemDoneQuantity = { notaId, index, doneQty -> viewModel.setNotaItemDoneQuantity(notaId, index, doneQty) },
-                        onSetAllItemsDone = { notaId, allDone -> viewModel.setAllNotaItemsDone(notaId, allDone) },
-                        onTogglePickedUp = { notaId, isPickedUp -> viewModel.updateNotaPickedUp(notaId, isPickedUp) },
-                        onTogglePaymentStatus = { notaId, newStatus -> viewModel.updateNotaStatus(notaId, newStatus) }
-                    )
-                }
-            }
         }
 
         SettingsScreen(

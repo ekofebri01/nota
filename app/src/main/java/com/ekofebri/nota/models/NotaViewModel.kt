@@ -23,6 +23,7 @@ import com.ekofebri.nota.utils.DownloadedWebFont
 import com.ekofebri.nota.utils.FontDownloadState
 import com.ekofebri.nota.utils.FontManager
 import com.ekofebri.nota.utils.NotaCategoryEngine
+import com.ekofebri.nota.utils.NotaDateUtils
 import com.ekofebri.nota.utils.UpdateDownloadState
 import com.ekofebri.nota.utils.UpdateManager
 import kotlinx.coroutines.CoroutineScope
@@ -30,12 +31,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -248,6 +253,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val customers: StateFlow<List<Customer>> = customerDao.getAllCustomers()
@@ -263,6 +269,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val notas: StateFlow<List<Nota>> = dao.getAllNotas()
@@ -298,18 +305,11 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 compareByDescending<Nota> { nota ->
                     val timestamp = nota.id.removePrefix("NOTA_").toLongOrNull()
                     if (timestamp != null) timestamp
-                    else {
-                        try {
-                            SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).parse(nota.date)?.time
-                                ?: SimpleDateFormat("dd MMM yyyy", Locale.US).parse(nota.date)?.time
-                                ?: 0L
-                        } catch (e: Exception) {
-                            0L
-                        }
-                    }
+                    else NotaDateUtils.parseDateStringToMillis(nota.date) ?: 0L
                 }.thenByDescending { it.id }
             )
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _businessProfile = MutableStateFlow(loadProfile())
@@ -323,9 +323,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.21"
+        pInfo.versionName ?: "1.9.22"
     } catch (e: Exception) {
-        "1.9.21"
+        "1.9.22"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -379,18 +379,31 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     val categoryRules: StateFlow<List<NotaCategoryRule>> = _categoryRules
 
     private var downloadJob: Job? = null
+    private val autoBackupMutex = Mutex()
+    private var autoBackupDebounceJob: Job? = null
+    private val backupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun scheduleAutoBackup(showToast: Boolean = false, delayMs: Long = 2000L) {
+        autoBackupDebounceJob?.cancel()
+        autoBackupDebounceJob = backupScope.launch {
+            delay(delayMs)
+            performAutoBackup(showToast = showToast)
+        }
+    }
 
     init {
         if (_quickNotificationEnabled.value) {
             NotificationActionService.startShow(application)
         }
         viewModelScope.launch(Dispatchers.IO) {
+            // Tunggu sejenak agar frame awal & daftar nota tampil mulus terlebih dahulu
+            delay(1200)
             UpdateManager.cleanupOldApks(application)
             // Otomatis sinkronisasi kontak pelanggan dari riwayat nota ke database jika belum ada
-            try {
+            val syncedCustomers = try {
                 autoSyncCustomersFromNotasInternal()
             } catch (e: Exception) {
-                // ignore
+                0 to 0
             }
             // Otomatis klasifikasikan kategori nota lama yang masih kosong & sinkronkan kategori Master Produk
             val categorizedCount = try {
@@ -403,10 +416,13 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 0
             }
-            // Perform auto backup check/initialization if DB has items
-            val existing = dao.getAllNotasDirect()
-            if (existing.isNotEmpty() || categorizedCount > 0 || syncedProductsCount > 0) {
-                performAutoBackup(showToast = false)
+            // Lakukan auto backup saat startup hanya jika ada perubahan data atau file ZIP belum tersedia
+            val backupZipFile = File(application.filesDir, "backups/NotaKasir/nota_backup.zip")
+            val hasChanges = (syncedCustomers.first + syncedCustomers.second) > 0 ||
+                categorizedCount > 0 ||
+                syncedProductsCount > 0
+            if (hasChanges || (!backupZipFile.exists() && dao.getAllNotasDirect().isNotEmpty())) {
+                scheduleAutoBackup(showToast = false, delayMs = 2000L)
             }
         }
     }
@@ -608,7 +624,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         saveCategoryRulesInternal(current)
         viewModelScope.launch(Dispatchers.IO) {
             syncProductCategoriesInternal(_categoryRules.value)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -619,7 +635,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         saveCategoryRulesInternal(updated)
         viewModelScope.launch(Dispatchers.IO) {
             syncProductCategoriesInternal(_categoryRules.value)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -627,7 +643,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         saveCategoryRulesInternal(NotaCategoryEngine.defaultRules())
         viewModelScope.launch(Dispatchers.IO) {
             syncProductCategoriesInternal(_categoryRules.value)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -695,7 +711,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             val updatedProducts = syncProductCategoriesInternal(_categoryRules.value)
             val updatedNotas = backfillNotaCategoriesInternal(onlyEmpty = onlyEmpty)
             if (updatedNotas > 0 || updatedProducts > 0) {
-                performAutoBackup(showToast = false)
+                scheduleAutoBackup(showToast = false)
             }
             withContext(Dispatchers.Main) {
                 onComplete(updatedNotas, updatedProducts)
@@ -944,9 +960,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                performAutoBackup(showToast = true)
-            }
+            scheduleAutoBackup(showToast = true, delayMs = 2000L)
             onSaved?.invoke()
         }
     }
@@ -954,7 +968,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteNota(id: String) {
         viewModelScope.launch {
             dao.deleteNota(id)
-            performAutoBackup(showToast = true)
+            scheduleAutoBackup(showToast = true, delayMs = 2000L)
         }
     }
 
@@ -962,7 +976,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val normalized = normalizeNotaStatus(newStatus)
             dao.updateStatus(id, normalized)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -988,7 +1002,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             dao.updateItemsJson(notaId, itemsJson)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -1015,7 +1029,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             dao.updateItemsJson(notaId, itemsJson)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -1036,14 +1050,14 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             dao.updateItemsJson(notaId, itemsJson)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
     fun updateNotaPickedUp(notaId: String, isPickedUp: Boolean) {
         viewModelScope.launch {
             dao.updatePickedUp(notaId, isPickedUp)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -1051,7 +1065,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         val clean = newCategory.trim().ifBlank { NotaCategoryEngine.getFallbackCategory(_categoryRules.value) }
         viewModelScope.launch {
             dao.updateCategory(notaId, clean)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -1069,7 +1083,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             putString("bp_ewallet", profile.eWalletInfo)
             apply()
         }
-        viewModelScope.launch { performAutoBackup(showToast = true) }
+        autoBackupDebounceJob?.cancel()
+        backupScope.launch { performAutoBackup(showToast = true) }
     }
 
     fun saveInvoiceConfig(config: InvoiceConfig) {
@@ -1082,7 +1097,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             putBoolean("cfg_sig", config.showSignature)
             apply()
         }
-        viewModelScope.launch { performAutoBackup(showToast = true) }
+        autoBackupDebounceJob?.cancel()
+        backupScope.launch { performAutoBackup(showToast = true) }
     }
 
     fun deleteUnit(unit: String) {
@@ -1138,7 +1154,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 createdAt = if (product.createdAt > 0) product.createdAt else System.currentTimeMillis()
             )
             productDao.insertProduct(entity)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
             withContext(Dispatchers.Main) { onResult(true, "Berhasil menyimpan produk") }
         }
     }
@@ -1146,7 +1162,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteProduct(productId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             productDao.deleteProduct(productId)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -1167,7 +1183,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (count > 0) {
                 productDao.insertProducts(updatedList)
-                performAutoBackup(showToast = false)
+                scheduleAutoBackup(showToast = false)
             }
             withContext(Dispatchers.Main) {
                 onComplete(count)
@@ -1199,7 +1215,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 createdAt = if (customer.createdAt > 0) customer.createdAt else System.currentTimeMillis()
             )
             customerDao.insertCustomer(entity)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
             withContext(Dispatchers.Main) { onResult(true, "Berhasil menyimpan pelanggan") }
         }
     }
@@ -1207,7 +1223,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteCustomer(customerId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             customerDao.deleteCustomer(customerId)
-            performAutoBackup(showToast = false)
+            scheduleAutoBackup(showToast = false)
         }
     }
 
@@ -1257,7 +1273,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val (added, updated) = autoSyncCustomersFromNotasInternal()
             if (added > 0 || updated > 0) {
-                performAutoBackup(showToast = false)
+                scheduleAutoBackup(showToast = false)
             }
             withContext(Dispatchers.Main) {
                 onComplete(added + updated)
@@ -1307,7 +1323,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
             if (newEntities.isNotEmpty()) {
                 productDao.insertProducts(newEntities)
-                performAutoBackup(showToast = false)
+                scheduleAutoBackup(showToast = false)
             }
             withContext(Dispatchers.Main) {
                 onComplete(newEntities.size)
@@ -1320,7 +1336,8 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun triggerAutoBackup(showToast: Boolean = true) {
-        viewModelScope.launch { performAutoBackup(showToast = showToast) }
+        autoBackupDebounceJob?.cancel()
+        backupScope.launch { performAutoBackup(showToast = showToast) }
     }
 
     private fun loadProfile(): BusinessProfile {
@@ -1469,6 +1486,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     customerDao.insertCustomer(custEntity)
                 }
+                autoBackupDebounceJob?.cancel()
                 performAutoBackup(showToast = false)
                 onSuccess()
             } catch (e: Exception) {
@@ -1478,6 +1496,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun performAutoBackup(showToast: Boolean = false) = withContext(Dispatchers.IO) {
+        autoBackupMutex.withLock {
         try {
             val app = getApplication<Application>()
             val allEntities = dao.getAllNotasDirect()
@@ -1594,6 +1613,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                     Toast.makeText(getApplication(), "❌ Gagal Auto-Backup: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
         }
     }
 
