@@ -4,6 +4,14 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.21] — Kategori Murni Kata Pertama & Ringkasan Panel Spiral (2026-12-17)
+- **Kategorisasi Murni Kata Pertama Nama Produk**: Menghapus pencocokan aturan kata kunci agar kata di tengah atau belakang nama produk tidak salah membelokkan kategori (misalnya *Tingwe Samsu Filter 10k* masuk ke **Tingwe**, sedangkan *Filter Reguler* masuk ke **Filter**).
+- **Sinkronisasi Penuh Master Produk & Form Produk**: Kategori di **Master Produk** selalu diturunkan dan diperbarui otomatis dari kata pertama saat produk disimpan, diimpor, maupun saat aplikasi dibuka, lengkap dengan pratinjau kategori otomatis di formulir produk serta penyederhanaan halaman **Kategori Nota Otomatis**.
+- **Footer Nama & Versi Tetap di Semua Halaman Panel**: Menambahkan bilah footer tetap **Nota Kasir Pro • v1.9.21 • 100% Offline** di bagian paling bawah seluruh 13 halaman panel buku catatan spiral.
+- **Kartu Ringkasan Hari Ini & Total Data di Panel**: Mengisi ruang kosong di halaman **Daftar Menu** dan **Pengaturan Aplikasi** dengan kartu real-time **Omzet Lunas Hari Ini**, **Tagihan Hari Ini**, jumlah nota hari ini, serta total **Nota**, **Produk**, dan **Pelanggan**.
+
+---
+
 ## [v1.9.20] — Kategori Otomatis Nama Depan Barang & Tanpa Prioritas (2026-12-17)
 - **Kategori Otomatis dari Nama Depan Barang & Kata Kunci Tanpa Prioritas**: Pencocokan kategori barang kini mengecek aturan kata kunci alias terlebih dahulu lalu otomatis mengambil kata pertama dari nama barang tanpa bergantung pada urutan prioritas (`#1`/`#2`).
 - **Multi-Kategori dalam Satu Nota untuk Omzet Terpisah**: Satu nota campuran dapat menampilkan beberapa badge kategori sekaligus di kartu **Riwayat Nota** dan rincian **Kategori Nota** di **Detail Nota**, sementara perhitungan omzet dan tagihan tetap dipisah per item ke tiap kategorinya masing-masing.

@@ -502,7 +502,7 @@ fun SettingsScreen(
                     // 1. Sub-Kategori: Database & Katalog
                     SettingsCategoryAccordion(
                         title = "Database & Katalog",
-                        subtitle = "Produk, pelanggan & ${categoryRules.size} aturan kategori",
+                        subtitle = "Produk, pelanggan & kategori otomatis",
                         icon = Icons.Default.Inventory2,
                         accentColor = AccentCyan,
                         expanded = SettingsSubCategory.DATABASE_CATALOG in expandedSubCategories,
@@ -523,8 +523,8 @@ fun SettingsScreen(
                         )
                         SettingsItem(
                             icon = Icons.Default.Category,
-                            title = "Kategori Nota & Aturan Otomatis",
-                            subtitle = "${categoryRules.size} aturan alias • Otomatis dari kata pertama nama barang",
+                            title = "Kategori Nota Otomatis",
+                            subtitle = "Otomatis murni dari kata pertama nama barang",
                             onClick = { showCategoryRules = true }
                         )
                     }

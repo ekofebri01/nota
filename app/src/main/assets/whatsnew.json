@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.21",
+    "icon": "star",
+    "title": "Kategori Murni Kata Pertama & Ringkasan Panel Spiral (v1.9.21)",
+    "description": "Klasifikasi kategori barang kini murni memakai kata paling depan nama produk tanpa terpengaruh kata kunci di tengah/belakang nama (contoh: Tingwe Samsu Filter masuk Tingwe, Filter Reguler masuk Filter) dan selalu menyinkronkan Master Produk. Seluruh halaman panel buku catatan spiral juga kini menampilkan footer tetap nama & versi aplikasi, serta area kosong di Menu Utama dan Pengaturan terisi kartu Ringkasan Hari Ini & Total Data."
+  },
+  {
     "version": "1.9.20",
     "icon": "star",
     "title": "Kategori Otomatis Nama Depan Barang & Tanpa Prioritas (v1.9.20)",

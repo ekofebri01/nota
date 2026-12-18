@@ -111,17 +111,12 @@ object NotaCategoryEngine {
     fun resolveItemCategory(
         itemName: String,
         productCategoryMap: Map<String, String> = emptyMap(),
-        sortedRules: List<NotaCategoryRule>,
+        sortedRules: List<NotaCategoryRule> = emptyList(),
         fallbackCategory: String = DEFAULT_FALLBACK_CATEGORY,
-        canonicalCategoryMap: Map<String, String> = buildCanonicalCategoryMap(sortedRules)
+        canonicalCategoryMap: Map<String, String> = emptyMap()
     ): String {
         val normName = normalizeText(itemName)
         if (normName.isEmpty()) return fallbackCategory
-
-        val matchedRule = findBestMatchingRule(normName, sortedRules)
-        if (matchedRule != null) {
-            return matchedRule.first.categoryName.trim().ifBlank { fallbackCategory }
-        }
 
         val frontWord = extractFrontWordCategory(itemName, canonicalCategoryMap)
         if (!frontWord.isNullOrBlank()) {
@@ -152,18 +147,13 @@ object NotaCategoryEngine {
 
         val canonicalNames = linkedMapOf<String, String>()
         val subtotalsByKey = linkedMapOf<String, Long>()
-        val itemFallbackCat = if (!notaLevelCategory.equals(fallbackCategory, ignoreCase = true)) {
-            notaLevelCategory
-        } else {
-            fallbackCategory
-        }
 
         for (item in nonEmptyItems) {
             val resolvedCat = resolveItemCategory(
                 itemName = item.name,
                 productCategoryMap = productCategoryMap,
                 sortedRules = sortedRules,
-                fallbackCategory = itemFallbackCat,
+                fallbackCategory = fallbackCategory,
                 canonicalCategoryMap = canonicalCategoryMap
             )
             val key = resolvedCat.lowercase()
@@ -255,104 +245,53 @@ object NotaCategoryEngine {
         notas: List<Nota>,
         products: List<Product>
     ): List<String> {
-        val activeRules = sortedRules(rules)
-        val fallbackCategory = getFallbackCategory(activeRules)
-        val canonicalMap = buildCanonicalCategoryMap(activeRules)
-        val result = linkedMapOf<String, String>()
+        val fallbackCategory = DEFAULT_FALLBACK_CATEGORY
+        val detected = linkedMapOf<String, String>()
 
-        // 1. Kategori dari aturan kata kunci non-fallback
-        activeRules.filter { !it.isDefaultFallback }.forEach { rule ->
-            val trimmed = rule.categoryName.trim()
-            if (trimmed.isNotEmpty()) {
-                result.putIfAbsent(trimmed.lowercase(), trimmed)
-            }
-        }
-
-        // 2. Kategori otomatis dari seluruh item barang di nota (kata kunci + kata pertama produk)
+        // 1. Kategori otomatis murni dari kata pertama setiap item barang di nota
         notas.forEach { nota ->
             val nonEmptyItems = nota.items.filter { it.name.isNotBlank() }
             if (nonEmptyItems.isEmpty()) {
                 val cat = nota.resolvedCategory()
-                if (!cat.equals(fallbackCategory, ignoreCase = true) && !cat.equals(DEFAULT_FALLBACK_CATEGORY, ignoreCase = true)) {
-                    result.putIfAbsent(cat.lowercase(), cat)
+                if (!cat.equals(fallbackCategory, ignoreCase = true)) {
+                    detected.putIfAbsent(cat.lowercase(), cat)
                 }
             } else {
                 nonEmptyItems.forEach { item ->
                     val cat = resolveItemCategory(
                         itemName = item.name,
-                        sortedRules = activeRules,
-                        fallbackCategory = fallbackCategory,
-                        canonicalCategoryMap = canonicalMap
+                        fallbackCategory = fallbackCategory
                     )
-                    if (!cat.equals(fallbackCategory, ignoreCase = true) && !cat.equals(DEFAULT_FALLBACK_CATEGORY, ignoreCase = true)) {
-                        result.putIfAbsent(cat.lowercase(), cat)
+                    if (!cat.equals(fallbackCategory, ignoreCase = true)) {
+                        detected.putIfAbsent(cat.lowercase(), cat)
                     }
                 }
             }
         }
 
-        // 3. Kategori dari produk (aturan + kata pertama nama produk)
+        // 2. Kategori otomatis murni dari kata pertama setiap produk di Master Produk
         products.forEach { product ->
             val resolvedProdCat = resolveItemCategory(
                 itemName = product.name,
-                sortedRules = activeRules,
-                fallbackCategory = product.category.trim().ifBlank { fallbackCategory },
-                canonicalCategoryMap = canonicalMap
+                fallbackCategory = fallbackCategory
             )
             if (resolvedProdCat.isNotEmpty() &&
-                !resolvedProdCat.equals(fallbackCategory, ignoreCase = true) &&
-                !resolvedProdCat.equals(DEFAULT_FALLBACK_CATEGORY, ignoreCase = true)
+                !resolvedProdCat.equals(fallbackCategory, ignoreCase = true)
             ) {
-                result.putIfAbsent(resolvedProdCat.lowercase(), resolvedProdCat)
+                detected.putIfAbsent(resolvedProdCat.lowercase(), resolvedProdCat)
             }
         }
 
-        // 4. Kategori cadangan (Umum) di posisi paling akhir
-        activeRules.filter { it.isDefaultFallback }.forEach { rule ->
-            val trimmed = rule.categoryName.trim()
-            if (trimmed.isNotEmpty()) {
-                result.putIfAbsent(trimmed.lowercase(), trimmed)
-            }
-        }
-        result.putIfAbsent(DEFAULT_FALLBACK_CATEGORY.lowercase(), DEFAULT_FALLBACK_CATEGORY)
+        val sortedNamed = detected.values
+            .sortedBy { it.lowercase() }
+            .toMutableList()
 
-        return result.values.toList()
-    }
-
-    private fun findBestMatchingRule(
-        normalizedItemName: String,
-        rules: List<NotaCategoryRule>
-    ): Pair<NotaCategoryRule, Int>? {
-        val matches = mutableListOf<Pair<NotaCategoryRule, Int>>()
-        for (rule in rules) {
-            if (rule.isDefaultFallback || rule.categoryName.isBlank()) continue
-            var bestLen = 0
-            for (rawKw in rule.keywords) {
-                val kw = normalizeText(rawKw)
-                if (kw.isEmpty()) continue
-                if (matchesKeyword(normalizedItemName, kw) && kw.length > bestLen) {
-                    bestLen = kw.length
-                }
-            }
-            if (bestLen > 0) {
-                matches += rule to bestLen
-            }
+        // 3. Kategori cadangan (Umum) di posisi paling akhir
+        if (sortedNamed.none { it.equals(DEFAULT_FALLBACK_CATEGORY, ignoreCase = true) }) {
+            sortedNamed.add(DEFAULT_FALLBACK_CATEGORY)
         }
-        if (matches.isEmpty()) return null
-        return matches.sortedWith(
-            compareByDescending<Pair<NotaCategoryRule, Int>> { it.second }
-                .thenBy { it.first.categoryName.lowercase() }
-        ).first()
-    }
 
-    private fun matchesKeyword(normalizedText: String, normalizedKeyword: String): Boolean {
-        if (normalizedText == normalizedKeyword) return true
-        return if (normalizedKeyword.contains(' ')) {
-            normalizedText.contains(normalizedKeyword)
-        } else {
-            val regex = Regex("(?:^|\\s|[^a-z0-9])${Regex.escape(normalizedKeyword)}(?:$|\\s|[^a-z0-9])")
-            regex.containsMatchIn(normalizedText)
-        }
+        return sortedNamed
     }
 
     private fun normalizeText(text: String): String {

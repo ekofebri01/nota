@@ -533,11 +533,8 @@ private fun CreateNotaFloatingBody(
     var isCategoryManual by remember(notaToEdit) {
         mutableStateOf(
             notaToEdit != null &&
-                notaToEdit.category.trim().isNotEmpty() &&
-                !notaToEdit.category.trim().equals(
-                    NotaCategoryEngine.resolveNotaCategory(notaToEdit.items, masterProducts, categoryRules),
-                    ignoreCase = true
-                )
+                notaToEdit.items.isEmpty() &&
+                notaToEdit.category.trim().isNotEmpty()
         )
     }
 

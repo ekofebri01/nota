@@ -68,6 +68,7 @@ import androidx.compose.runtime.key
 import coil.compose.AsyncImage
 import com.ekofebri.nota.models.BusinessProfile
 import com.ekofebri.nota.models.Customer
+import com.ekofebri.nota.models.Nota
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.models.Product
 import com.ekofebri.nota.ui.screens.AboutAppPageContent
@@ -77,6 +78,8 @@ import com.ekofebri.nota.ui.screens.CustomerFormBody
 import com.ekofebri.nota.ui.screens.CustomerMasterScreen
 import com.ekofebri.nota.ui.screens.ProductFormBody
 import com.ekofebri.nota.ui.screens.ProductMasterScreen
+import com.ekofebri.nota.ui.screens.calculateSubtotal
+import com.ekofebri.nota.ui.screens.parseNotaToCalendar
 import com.ekofebri.nota.ui.theme.AccentAmber
 import com.ekofebri.nota.ui.theme.AccentBlue
 import com.ekofebri.nota.ui.theme.AccentCyan
@@ -92,6 +95,9 @@ import com.ekofebri.nota.ui.theme.ProCardSurfaceLight
 import com.ekofebri.nota.ui.theme.TextGray
 import com.ekofebri.nota.ui.theme.TextMuted
 import com.ekofebri.nota.utils.FontManager
+import java.text.NumberFormat
+import java.util.Calendar
+import java.util.Locale
 
 /**
  * Header bersih untuk setiap sub-lembar notebook tanpa label nomor halaman,
@@ -193,6 +199,9 @@ fun NotebookPageHeader(
 fun NotebookMainMenuPage(
     businessProfile: BusinessProfile,
     currentVersion: String,
+    notas: List<Nota>,
+    products: List<Product>,
+    customers: List<Customer>,
     quickNotificationEnabled: Boolean,
     onQuickNotificationToggle: () -> Unit,
     onCustomersClicked: () -> Unit,
@@ -391,10 +400,18 @@ fun NotebookMainMenuPage(
                 icon = Icons.Default.Settings,
                 accentColor = AccentBlue,
                 title = "Pengaturan Aplikasi",
-                subtitle = "Profil toko, aturan kategori, cadangan & tema",
+                subtitle = "Profil toko, kategori otomatis, cadangan & tema",
                 highlighted = true,
                 onClick = onSettingsClicked,
                 testTag = "drawer_settings_item"
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            NotebookTodayAndTotalsCard(
+                notas = notas,
+                products = products,
+                customers = customers
             )
         }
     }
@@ -572,6 +589,9 @@ fun NotebookSettingsIndexPage(
     val defaultDateFilter by viewModel.defaultDateFilter.collectAsState()
     val selectedFontId by viewModel.selectedFontId.collectAsState()
     val downloadedFonts by viewModel.downloadedFonts.collectAsState()
+    val notas by viewModel.notas.collectAsState()
+    val products by viewModel.products.collectAsState()
+    val customers by viewModel.customers.collectAsState()
     val activeFontName = remember(selectedFontId, downloadedFonts) {
         FontManager.getFontDisplayName(selectedFontId, downloadedFonts)
     }
@@ -681,12 +701,12 @@ fun NotebookSettingsIndexPage(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
 
-            // Kategori Nota & Aturan Otomatis langsung di halaman Pengaturan (efek 3D balik halaman)
+            // Kategori Nota Otomatis langsung di halaman Pengaturan (efek 3D balik halaman)
             NotebookNavRowCard(
                 icon = Icons.Default.Category,
                 accentColor = AccentCyan,
-                title = "Kategori Nota & Aturan",
-                subtitle = "Otomatis dari nama depan barang & alias",
+                title = "Kategori Nota Otomatis",
+                subtitle = "Otomatis murni dari kata pertama nama barang",
                 onClick = { onOpenPage(NotebookPage.CATEGORY_RULES) },
                 testTag = "notebook_settings_category_rules"
             )
@@ -719,24 +739,13 @@ fun NotebookSettingsIndexPage(
                 testTag = "notebook_settings_device_app"
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Nota Kasir Pro • v${viewModel.currentAppVersion}",
-                    style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                    color = TextGray
-                )
-                Text(
-                    text = "100% Penyimpanan Lokal Offline",
-                    style = NotaTheme.typography.label.copy(fontSize = 10.sp),
-                    color = TextMuted
-                )
-            }
+            NotebookTodayAndTotalsCard(
+                notas = notas,
+                products = products,
+                customers = customers
+            )
         }
     }
 }
@@ -1163,3 +1172,275 @@ private fun NotebookNavRowCard(
         }
     }
 }
+
+@Composable
+internal fun NotebookPanelFooter(
+    currentVersion: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ProCardSurface.copy(alpha = 0.72f))
+            .testTag("notebook_panel_footer")
+    ) {
+        HorizontalDivider(color = ProBorder.copy(alpha = 0.65f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Nota Kasir Pro",
+                    style = NotaTheme.typography.label.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color.White,
+                    maxLines = 1
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = AccentBlue.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = "v$currentVersion",
+                        style = NotaTheme.typography.label.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = AccentCyanSoft,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Text(
+                text = "100% Offline",
+                style = NotaTheme.typography.label.copy(fontSize = 10.sp),
+                color = TextMuted,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotebookTodayAndTotalsCard(
+    notas: List<Nota>,
+    products: List<Product>,
+    customers: List<Customer>
+) {
+    val formatter = remember { NumberFormat.getIntegerInstance(Locale("id", "ID")) }
+    val todaySummary = remember(notas) {
+        val now = Calendar.getInstance()
+        val todayYear = now.get(Calendar.YEAR)
+        val todayDay = now.get(Calendar.DAY_OF_YEAR)
+        var todayOmzet = 0L
+        var todayTagihan = 0L
+        var todayCount = 0
+
+        notas.forEach { nota ->
+            val cal = parseNotaToCalendar(nota.date, nota.id)
+            if (cal != null &&
+                cal.get(Calendar.YEAR) == todayYear &&
+                cal.get(Calendar.DAY_OF_YEAR) == todayDay
+            ) {
+                todayCount++
+                val sub = nota.calculateSubtotal()
+                when {
+                    nota.status.equals("Lunas", ignoreCase = true) -> todayOmzet += sub
+                    nota.status.equals("Tagihan", ignoreCase = true) ||
+                        nota.status.equals("Piutang", ignoreCase = true) -> todayTagihan += sub
+                }
+            }
+        }
+        Triple(todayOmzet, todayTagihan, todayCount)
+    }
+
+    val omzetHariIni = todaySummary.first
+    val tagihanHariIni = todaySummary.second
+    val notaHariIni = todaySummary.third
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("notebook_today_totals_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = ProCardSurface.copy(alpha = 0.88f)),
+        border = BorderStroke(1.dp, CardBorderGradient)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "RINGKASAN HARI INI",
+                    style = NotaTheme.typography.label.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.9.sp
+                    ),
+                    color = TextMuted
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = AccentCyan.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = "$notaHariIni Nota Hari Ini",
+                        style = NotaTheme.typography.label.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = AccentCyanSoft,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(11.dp),
+                    color = AccentEmerald.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.28f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Omzet Lunas",
+                            style = NotaTheme.typography.label.copy(fontSize = 10.sp),
+                            color = TextGray,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Rp ${formatter.format(omzetHariIni)}",
+                            style = NotaTheme.typography.body.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = AccentEmerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(11.dp),
+                    color = AccentAmber.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, AccentAmber.copy(alpha = 0.28f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Tagihan Hari Ini",
+                            style = NotaTheme.typography.label.copy(fontSize = 10.sp),
+                            color = TextGray,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Rp ${formatter.format(tagihanHariIni)}",
+                            style = NotaTheme.typography.body.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = AccentAmber,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = ProBorder.copy(alpha = 0.55f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                NotebookTotalStatChip(
+                    label = "Total Nota",
+                    value = notas.size.toString(),
+                    accent = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+                NotebookTotalStatChip(
+                    label = "Produk",
+                    value = products.size.toString(),
+                    accent = AccentPurple,
+                    modifier = Modifier.weight(1f)
+                )
+                NotebookTotalStatChip(
+                    label = "Pelanggan",
+                    value = customers.size.toString(),
+                    accent = AccentCyanSoft,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotebookTotalStatChip(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = ProCardSurfaceLight.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, ProBorder.copy(alpha = 0.7f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = value,
+                style = NotaTheme.typography.body.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = accent,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                style = NotaTheme.typography.label.copy(fontSize = 9.5.sp),
+                color = TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+

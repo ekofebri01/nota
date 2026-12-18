@@ -323,9 +323,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.20"
+        pInfo.versionName ?: "1.9.21"
     } catch (e: Exception) {
-        "1.9.20"
+        "1.9.21"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -1116,13 +1116,11 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val activeRules = _categoryRules.value
-            val resolvedCategory = product.category.trim().ifBlank {
-                NotaCategoryEngine.inferProductCategory(
-                    productName = cleanName,
-                    rules = activeRules,
-                    fallback = NotaCategoryEngine.getFallbackCategory(activeRules)
-                )
-            }
+            val resolvedCategory = NotaCategoryEngine.inferProductCategory(
+                productName = cleanName,
+                rules = activeRules,
+                fallback = NotaCategoryEngine.getFallbackCategory(activeRules)
+            )
             val id = if (product.id.isBlank()) "PROD_${System.currentTimeMillis()}" else product.id
             val finalCode = if (product.code.isNotBlank()) product.code.trim() else {
                 val catPrefix = if (resolvedCategory.isNotBlank()) resolvedCategory.take(3).uppercase() else "PRD"
@@ -1402,12 +1400,17 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 val backupProducts = container.products
                 for (prod in backupProducts) {
                     val prodId = prod.id.ifBlank { "PROD_${System.currentTimeMillis()}" }
+                    val syncedCategory = NotaCategoryEngine.inferProductCategory(
+                        productName = prod.name,
+                        rules = activeRules,
+                        fallback = NotaCategoryEngine.getFallbackCategory(activeRules)
+                    )
                     val prodEntity = ProductEntity(
                         id = prodId,
                         name = prod.name,
                         price = prod.price,
                         unit = prod.unit.ifBlank { "Pcs" },
-                        category = prod.category,
+                        category = syncedCategory,
                         code = prod.code,
                         createdAt = if (prod.createdAt > 0) prod.createdAt else System.currentTimeMillis()
                     )

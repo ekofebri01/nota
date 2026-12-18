@@ -56,9 +56,21 @@ import com.ekofebri.nota.models.Customer
 import com.ekofebri.nota.models.NotaViewModel
 import com.ekofebri.nota.models.Product
 import com.ekofebri.nota.ui.theme.ProBorder
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.ekofebri.nota.ui.theme.AccentCyanSoft
+import com.ekofebri.nota.ui.theme.NotaTheme
+import com.ekofebri.nota.ui.theme.ProCardSurface
+import com.ekofebri.nota.ui.theme.TextMuted
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -209,6 +221,9 @@ fun SpiralNotebookDrawer(
     val density = LocalDensity.current
     val currentVersion = viewModel.currentAppVersion
     val updateInfo by viewModel.updateInfo.collectAsState()
+    val notas by viewModel.notas.collectAsState()
+    val products by viewModel.products.collectAsState()
+    val customers by viewModel.customers.collectAsState()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxW = maxWidth
@@ -291,96 +306,108 @@ fun SpiralNotebookDrawer(
 
                 @Composable
                 fun RenderPageContent(page: NotebookPage) {
-                    when (page) {
-                        NotebookPage.MAIN_MENU -> NotebookMainMenuPage(
-                            businessProfile = businessProfile,
-                            currentVersion = currentVersion,
-                            quickNotificationEnabled = quickNotificationEnabled,
-                            onQuickNotificationToggle = onQuickNotificationToggle,
-                            onCustomersClicked = { flipToPage(NotebookPage.CUSTOMERS) },
-                            onProductsClicked = { flipToPage(NotebookPage.PRODUCTS) },
-                            onSettingsClicked = { flipToPage(NotebookPage.SETTINGS_INDEX) },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.CUSTOMERS -> NotebookCustomersPage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss,
-                            onOpenCustomerEditor = { customer ->
-                                editingCustomer = customer
-                                editorSessionKey++
-                                flipToPage(NotebookPage.CUSTOMER_EDITOR)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            when (page) {
+                                NotebookPage.MAIN_MENU -> NotebookMainMenuPage(
+                                    businessProfile = businessProfile,
+                                    currentVersion = currentVersion,
+                                    notas = notas,
+                                    products = products,
+                                    customers = customers,
+                                    quickNotificationEnabled = quickNotificationEnabled,
+                                    onQuickNotificationToggle = onQuickNotificationToggle,
+                                    onCustomersClicked = { flipToPage(NotebookPage.CUSTOMERS) },
+                                    onProductsClicked = { flipToPage(NotebookPage.PRODUCTS) },
+                                    onSettingsClicked = { flipToPage(NotebookPage.SETTINGS_INDEX) },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.CUSTOMERS -> NotebookCustomersPage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss,
+                                    onOpenCustomerEditor = { customer ->
+                                        editingCustomer = customer
+                                        editorSessionKey++
+                                        flipToPage(NotebookPage.CUSTOMER_EDITOR)
+                                    }
+                                )
+                                NotebookPage.CUSTOMER_EDITOR -> NotebookCustomerEditorPage(
+                                    viewModel = viewModel,
+                                    customerToEdit = editingCustomer,
+                                    sessionKey = editorSessionKey,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.PRODUCTS -> NotebookProductsPage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss,
+                                    onOpenProductEditor = { product ->
+                                        editingProduct = product
+                                        editorSessionKey++
+                                        flipToPage(NotebookPage.PRODUCT_EDITOR)
+                                    }
+                                )
+                                NotebookPage.PRODUCT_EDITOR -> NotebookProductEditorPage(
+                                    viewModel = viewModel,
+                                    productToEdit = editingProduct,
+                                    sessionKey = editorSessionKey,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.SETTINGS_INDEX -> NotebookSettingsIndexPage(
+                                    viewModel = viewModel,
+                                    businessProfile = businessProfile,
+                                    hasUpdate = updateInfo?.hasUpdate == true,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss,
+                                    onOpenPage = { next -> flipToPage(next) }
+                                )
+                                NotebookPage.BUSINESS_PROFILE -> NotebookBusinessProfilePage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.CATEGORY_RULES -> NotebookCategoryRulesPage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.DISPLAY_STYLE -> NotebookDisplayStylePage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss,
+                                    onOpenFontPicker = { flipToPage(NotebookPage.FONT_SELECTOR) }
+                                )
+                                NotebookPage.FONT_SELECTOR -> NotebookFontSelectorPage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.DATA_BACKUP -> NotebookBackupRestorePage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
+                                NotebookPage.DEVICE_APP -> NotebookDeviceAppPage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss,
+                                    onOpenAbout = { flipToPage(NotebookPage.ABOUT_APP) }
+                                )
+                                NotebookPage.ABOUT_APP -> NotebookAboutPage(
+                                    viewModel = viewModel,
+                                    onBack = { flipBack() },
+                                    onClose = onDismiss
+                                )
                             }
-                        )
-                        NotebookPage.CUSTOMER_EDITOR -> NotebookCustomerEditorPage(
-                            viewModel = viewModel,
-                            customerToEdit = editingCustomer,
-                            sessionKey = editorSessionKey,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.PRODUCTS -> NotebookProductsPage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss,
-                            onOpenProductEditor = { product ->
-                                editingProduct = product
-                                editorSessionKey++
-                                flipToPage(NotebookPage.PRODUCT_EDITOR)
-                            }
-                        )
-                        NotebookPage.PRODUCT_EDITOR -> NotebookProductEditorPage(
-                            viewModel = viewModel,
-                            productToEdit = editingProduct,
-                            sessionKey = editorSessionKey,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.SETTINGS_INDEX -> NotebookSettingsIndexPage(
-                            viewModel = viewModel,
-                            businessProfile = businessProfile,
-                            hasUpdate = updateInfo?.hasUpdate == true,
-                            onBack = { flipBack() },
-                            onClose = onDismiss,
-                            onOpenPage = { next -> flipToPage(next) }
-                        )
-                        NotebookPage.BUSINESS_PROFILE -> NotebookBusinessProfilePage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.CATEGORY_RULES -> NotebookCategoryRulesPage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.DISPLAY_STYLE -> NotebookDisplayStylePage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss,
-                            onOpenFontPicker = { flipToPage(NotebookPage.FONT_SELECTOR) }
-                        )
-                        NotebookPage.FONT_SELECTOR -> NotebookFontSelectorPage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.DATA_BACKUP -> NotebookBackupRestorePage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
-                        NotebookPage.DEVICE_APP -> NotebookDeviceAppPage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss,
-                            onOpenAbout = { flipToPage(NotebookPage.ABOUT_APP) }
-                        )
-                        NotebookPage.ABOUT_APP -> NotebookAboutPage(
-                            viewModel = viewModel,
-                            onBack = { flipBack() },
-                            onClose = onDismiss
-                        )
+                        }
+                        NotebookPanelFooter(currentVersion = currentVersion)
                     }
                 }
 

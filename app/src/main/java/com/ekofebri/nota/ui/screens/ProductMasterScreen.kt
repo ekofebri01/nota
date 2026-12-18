@@ -88,6 +88,7 @@ import com.ekofebri.nota.ui.theme.ProBackground
 import com.ekofebri.nota.ui.theme.ProBorder
 import com.ekofebri.nota.ui.theme.ProCardSurface
 import com.ekofebri.nota.ui.theme.ProCardSurfaceLight
+import com.ekofebri.nota.utils.NotaCategoryEngine
 import com.ekofebri.nota.ui.theme.TextGray
 import com.ekofebri.nota.ui.theme.TextMuted
 import java.text.NumberFormat
@@ -599,19 +600,10 @@ fun ProductMasterScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(
-                                onClick = { showBatchCategoryDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.height(36.dp)
-                            ) {
-                                Text("Edit Kategori", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            Button(
                                 onClick = { showBatchUnitDialog = true },
                                 colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.height(36.dp)
+                                modifier = Modifier.height(48.dp)
                             ) {
                                 Text("Edit Satuan", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                             }
@@ -1189,18 +1181,11 @@ internal fun ProductFormBody(
     var name by remember { mutableStateOf(initialProduct?.name ?: "") }
     var priceText by remember { mutableStateOf(if (initialProduct != null && initialProduct.price > 0) initialProduct.price.toString() else "") }
     var unit by remember { mutableStateOf(initialProduct?.unit?.ifBlank { "Pcs" } ?: "Pcs") }
-    var category by remember { mutableStateOf(initialProduct?.category ?: "") }
-    var categoryFocused by remember { mutableStateOf(false) }
-
-    // Saran kategori yang sudah tersimpan, difilter sesuai teks yang sedang diketik
-    val categorySuggestions = remember(category, existingCategories) {
-        val query = category.trim()
-        existingCategories
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase() }
-            .filter { query.isBlank() || it.contains(query, ignoreCase = true) }
-            .sortedBy { it.lowercase() }
+    val autoCategory = remember(name) {
+        NotaCategoryEngine.inferProductCategory(
+            productName = name,
+            rules = emptyList()
+        )
     }
     var code by remember { mutableStateOf(initialProduct?.code ?: "") }
 
@@ -1355,31 +1340,51 @@ internal fun ProductFormBody(
                     }
                 }
 
-                // 4. Kategori & Kode/SKU (Opsional)
+                // 4. Kategori Otomatis (dari kata pertama) & Kode/SKU (Opsional)
+                val catAccent = NotaCategoryEngine.getCategoryAccentColor(autoCategory)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("KATEGORI (OPSIONAL)", style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = TextMuted)
-                        OutlinedTextField(
-                            value = category,
-                            onValueChange = { category = it },
-                            placeholder = { Text("Contoh: Rokok / Minuman", color = TextMuted, fontSize = 12.sp) },
+                        Text("KATEGORI OTOMATIS", style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = TextMuted)
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onFocusChanged { categoryFocused = it.isFocused },
+                                .height(56.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = AccentBlue,
-                                unfocusedBorderColor = ProBorder,
-                                focusedContainerColor = ProCardSurfaceLight,
-                                unfocusedContainerColor = ProCardSurfaceLight,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
-                            ),
-                            singleLine = true
-                        )
+                            color = catAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, catAccent.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(catAccent, CircleShape)
+                                )
+                                Column {
+                                    Text(
+                                        text = autoCategory,
+                                        style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "Dari kata depan nama",
+                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp),
+                                        color = TextGray,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1400,40 +1405,6 @@ internal fun ProductFormBody(
                             ),
                             singleLine = true
                         )
-                    }
-                }
-
-                // Preview kategori yang sudah tersimpan (muncul saat kolom Kategori diketik/difokus)
-                if (categoryFocused && categorySuggestions.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "KATEGORI TERSIMPAN",
-                            style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                            color = TextMuted
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            categorySuggestions.forEach { c ->
-                                val isSelected = category.trim().equals(c, ignoreCase = true)
-                                Surface(
-                                    modifier = Modifier.clickable { category = c },
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (isSelected) AccentBlue.copy(alpha = 0.25f) else ProCardSurfaceLight,
-                                    border = BorderStroke(1.dp, if (isSelected) AccentBlue else ProBorder)
-                                ) {
-                                    Text(
-                                        text = c,
-                                        style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal),
-                                        color = if (isSelected) Color(0xFF7DE3FF) else TextGray,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -1472,7 +1443,7 @@ internal fun ProductFormBody(
                             name = name.trim(),
                             price = priceLong,
                             unit = unit.trim().ifBlank { "Pcs" },
-                            category = category.trim(),
+                            category = autoCategory,
                             code = code.trim(),
                             createdAt = initialProduct?.createdAt ?: System.currentTimeMillis()
                         )
