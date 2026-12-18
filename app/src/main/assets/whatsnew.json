@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.20",
+    "icon": "star",
+    "title": "Kategori Otomatis Nama Depan Barang & Tanpa Prioritas (v1.9.20)",
+    "description": "Kategori tiap barang kini dikenali otomatis dari aturan kata kunci lalu kata pertama nama barang tanpa urutan prioritas (#1/#2) dan panah naik/turun. Satu nota bisa menampung beberapa kategori sekaligus dengan badge multi-kategori serta klasifikasi omzet terpisah per kategori, sekaligus memperbarui kategori lama di Master Produk secara otomatis."
+  },
+  {
     "version": "1.9.19",
     "icon": "star",
     "title": "Pemisahan Omzet per Kategori Barang (v1.9.19)",

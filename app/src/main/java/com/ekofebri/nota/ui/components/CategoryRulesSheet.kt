@@ -25,8 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
@@ -89,8 +87,10 @@ fun CategoryRulesSheet(
     val context = LocalContext.current
     val rules by viewModel.categoryRules.collectAsState()
     val notas by viewModel.notas.collectAsState()
+    val products by viewModel.products.collectAsState()
 
     var editingRule by remember { mutableStateOf<NotaCategoryRule?>(null) }
+    var prefillNewCategoryName by remember { mutableStateOf<String?>(null) }
     var isAddingNew by remember { mutableStateOf(false) }
     var ruleToDelete by remember { mutableStateOf<NotaCategoryRule?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -100,7 +100,28 @@ fun CategoryRulesSheet(
         onDismiss()
     }
 
-    val nonFallbackCount = remember(rules) { rules.count { !it.isDefaultFallback } }
+    val sortedRules = remember(rules) { NotaCategoryEngine.sortedRules(rules) }
+    val fallbackCategory = remember(sortedRules) { NotaCategoryEngine.getFallbackCategory(sortedRules) }
+    val canonicalMap = remember(sortedRules) { NotaCategoryEngine.buildCanonicalCategoryMap(sortedRules) }
+    val allDetectedCategories = remember(rules, notas, products) {
+        NotaCategoryEngine.collectAvailableCategories(rules, notas, products)
+    }
+    val categoryNotaCounts = remember(notas, sortedRules, fallbackCategory, canonicalMap) {
+        val counts = linkedMapOf<String, Int>()
+        notas.forEach { nota ->
+            val breakdown = NotaCategoryEngine.breakdownNotaRevenueByCategory(
+                nota = nota,
+                sortedRules = sortedRules,
+                fallbackCategory = fallbackCategory,
+                canonicalCategoryMap = canonicalMap
+            )
+            breakdown.orderedCategories.forEach { cat ->
+                val key = cat.lowercase()
+                counts[key] = (counts[key] ?: 0) + 1
+            }
+        }
+        counts
+    }
 
     val sheetContent: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -141,7 +162,7 @@ fun CategoryRulesSheet(
                                 color = Color.White
                             )
                             Text(
-                                text = "Prioritas teratas menang saat barang campuran",
+                                text = "Otomatis dari kata kunci & nama depan barang",
                                 style = NotaTheme.typography.label.copy(fontSize = 11.sp),
                                 color = TextMuted
                             )
@@ -239,13 +260,13 @@ fun CategoryRulesSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Terapkan ke Nota Lama (${notas.size} nota)",
+                                    text = "Sinkronkan Nota & Produk (${notas.size} nota)",
                                     style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
                                     color = Color.White
                                 )
                             }
                             Text(
-                                text = "Klasifikasikan otomatis nota terdahulu sesuai daftar aturan di bawah ini.",
+                                text = "Perbarui kategori nota lama dan Master Produk otomatis dari kata kunci serta kata pertama nama barang.",
                                 style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
                                 color = TextGray
                             )
@@ -255,12 +276,14 @@ fun CategoryRulesSheet(
                             ) {
                                 OutlinedButton(
                                     onClick = {
-                                        viewModel.applyCategoryRulesToExistingNotas(onlyEmpty = true) { updated ->
-                                            Toast.makeText(
-                                                context,
-                                                if (updated > 0) "$updated nota kosong berhasil dikategorikan" else "Semua nota sudah memiliki kategori",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                        viewModel.applyCategoryRulesAndSyncProducts(onlyEmpty = true) { updatedNotas, updatedProducts ->
+                                            val msg = when {
+                                                updatedNotas > 0 && updatedProducts > 0 -> "$updatedNotas nota & $updatedProducts produk diperbarui"
+                                                updatedNotas > 0 -> "$updatedNotas nota kosong dikategorikan"
+                                                updatedProducts > 0 -> "$updatedProducts produk Master Produk disinkronkan"
+                                                else -> "Semua nota & produk sudah sesuai"
+                                            }
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     shape = RoundedCornerShape(10.dp),
@@ -268,7 +291,7 @@ fun CategoryRulesSheet(
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = AccentEmerald.copy(alpha = 0.1f)),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp)
+                                        .height(48.dp)
                                         .testTag("apply_categories_empty_notas_button")
                                 ) {
                                     Text(
@@ -287,7 +310,7 @@ fun CategoryRulesSheet(
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = AccentCyan.copy(alpha = 0.1f)),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp)
+                                        .height(48.dp)
                                         .testTag("reapply_categories_all_notas_button")
                                 ) {
                                     Text(
@@ -303,18 +326,86 @@ fun CategoryRulesSheet(
                     }
                 }
 
+                // Auto-detected Categories Section (all categories across items & rules)
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = ProCardSurface),
+                        border = BorderStroke(1.dp, CardBorderGradient)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "SEMUA KATEGORI NOTA (${allDetectedCategories.size})",
+                                style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp),
+                                color = TextMuted
+                            )
+                            Text(
+                                text = "Terdeteksi otomatis dari kata pertama barang & aturan. Ketuk kategori untuk menambah alias kata kunci.",
+                                style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                                color = TextGray
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                allDetectedCategories.forEach { catName ->
+                                    val accent = NotaCategoryEngine.getCategoryAccentColor(catName)
+                                    val notaCount = categoryNotaCounts[catName.lowercase()] ?: 0
+                                    val existingRule = sortedRules.firstOrNull { it.categoryName.equals(catName, ignoreCase = true) }
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                if (existingRule != null) {
+                                                    editingRule = existingRule
+                                                } else {
+                                                    prefillNewCategoryName = catName
+                                                    isAddingNew = true
+                                                }
+                                            }
+                                            .testTag("detected_category_chip_${catName.lowercase().replace(" ", "_")}"),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = accent.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, accent.copy(alpha = 0.38f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .background(accent, CircleShape)
+                                            )
+                                            Text(
+                                                text = if (notaCount > 0) "$catName ($notaCount)" else catName,
+                                                style = NotaTheme.typography.label.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     Text(
-                        text = "DAFTAR ATURAN KATEGORI (${rules.size})",
+                        text = "ATURAN KATA KUNCI ALIAS (${sortedRules.size})",
                         style = NotaTheme.typography.label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp),
                         color = TextMuted,
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
 
-                itemsIndexed(rules, key = { _, rule -> rule.id }) { index, rule ->
+                itemsIndexed(sortedRules, key = { _, rule -> rule.id }) { _, rule ->
                     val accent = NotaCategoryEngine.getCategoryAccentColor(rule.categoryName)
-                    val nonFallbackIdx = if (rule.isDefaultFallback) -1 else index
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -337,21 +428,9 @@ fun CategoryRulesSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(7.dp),
-                                        color = accent.copy(alpha = 0.18f),
-                                        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
-                                    ) {
-                                        Text(
-                                            text = if (rule.isDefaultFallback) "Default" else "#${index + 1}",
-                                            style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                            color = accent,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                        )
-                                    }
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(9.dp)
                                             .background(accent, CircleShape)
                                     )
                                     Text(
@@ -359,65 +438,47 @@ fun CategoryRulesSheet(
                                         style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
                                         color = Color.White,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = accent.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = if (rule.isDefaultFallback) "Default" else "Aturan",
+                                            style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                            color = accent,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                        )
+                                    }
                                 }
 
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (!rule.isDefaultFallback && nonFallbackCount > 1) {
-                                        IconButton(
-                                            onClick = { viewModel.moveCategoryRulePriority(rule.id, moveUp = true) },
-                                            enabled = nonFallbackIdx > 0,
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.ArrowUpward,
-                                                contentDescription = "Naikkan prioritas",
-                                                tint = if (nonFallbackIdx > 0) AccentCyan else TextMuted.copy(alpha = 0.4f),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { viewModel.moveCategoryRulePriority(rule.id, moveUp = false) },
-                                            enabled = nonFallbackIdx < nonFallbackCount - 1,
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.ArrowDownward,
-                                                contentDescription = "Turunkan prioritas",
-                                                tint = if (nonFallbackIdx < nonFallbackCount - 1) AccentCyan else TextMuted.copy(alpha = 0.4f),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
                                     IconButton(
                                         onClick = { editingRule = rule },
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .testTag("edit_rule_${rule.id}")
+                                        modifier = Modifier.testTag("edit_rule_${rule.id}")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
                                             contentDescription = "Edit aturan ${rule.categoryName}",
                                             tint = Color(0xFF7DE3FF),
-                                            modifier = Modifier.size(17.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                     if (!rule.isDefaultFallback) {
                                         IconButton(
                                             onClick = { ruleToDelete = rule },
-                                            modifier = Modifier
-                                                .size(38.dp)
-                                                .testTag("delete_rule_${rule.id}")
+                                            modifier = Modifier.testTag("delete_rule_${rule.id}")
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = "Hapus aturan ${rule.categoryName}",
                                                 tint = AccentRose,
-                                                modifier = Modifier.size(17.dp)
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
@@ -446,7 +507,11 @@ fun CategoryRulesSheet(
                                 }
                             } else {
                                 Text(
-                                    text = if (rule.isDefaultFallback) "Menampung semua barang yang tidak cocok dengan kategori khusus" else "Belum ada kata kunci pemicu",
+                                    text = if (rule.isDefaultFallback) {
+                                        "Menampung barang yang nama depannya belum memiliki kata huruf"
+                                    } else {
+                                        "Otomatis cocok dari nama depan '${rule.categoryName}' (bisa tambah alias kata kunci)"
+                                    },
                                     style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
                                     color = TextMuted
                                 )
@@ -477,15 +542,13 @@ fun CategoryRulesSheet(
 
     if (isAddingNew || editingRule != null) {
         val target = editingRule
-        val defaultPriority = remember(rules) {
-            (rules.filter { !it.isDefaultFallback }.maxOfOrNull { it.priority } ?: 90) + 10
-        }
         CategoryRuleEditDialog(
             initialRule = target,
-            defaultPriority = defaultPriority,
+            initialCategoryName = prefillNewCategoryName,
             onDismiss = {
                 isAddingNew = false
                 editingRule = null
+                prefillNewCategoryName = null
             },
             onSave = { categoryName, keywords ->
                 val ruleToSave = if (target != null) {
@@ -498,7 +561,7 @@ fun CategoryRulesSheet(
                         id = "rule_${System.currentTimeMillis()}",
                         categoryName = categoryName,
                         keywords = keywords,
-                        priority = defaultPriority,
+                        priority = 50,
                         isDefaultFallback = false
                     )
                 }
@@ -510,6 +573,7 @@ fun CategoryRulesSheet(
                 ).show()
                 isAddingNew = false
                 editingRule = null
+                prefillNewCategoryName = null
             }
         )
     }
@@ -599,7 +663,7 @@ fun CategoryRulesSheet(
             },
             text = {
                 Text(
-                    "Seluruh nota (${notas.size} nota) akan diklasifikasikan ulang sesuai aturan kata kunci & Master Produk saat ini, termasuk nota yang kategorinya pernah diubah manual.",
+                    "Seluruh nota (${notas.size} nota) dan katalog Master Produk akan disinkronkan ulang menggunakan aturan kata kunci dan kata pertama nama barang (multi-kategori).",
                     style = NotaTheme.typography.body.copy(fontSize = 13.5.sp),
                     color = TextGray
                 )
@@ -607,12 +671,14 @@ fun CategoryRulesSheet(
             confirmButton = {
                 TextButton(onClick = {
                     showReapplyAllConfirm = false
-                    viewModel.applyCategoryRulesToExistingNotas(onlyEmpty = false) { updated ->
-                        Toast.makeText(
-                            context,
-                            if (updated > 0) "$updated nota berhasil diperbarui kategorinya" else "Semua nota sudah sesuai dengan aturan",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                    viewModel.applyCategoryRulesAndSyncProducts(onlyEmpty = false) { updatedNotas, updatedProducts ->
+                        val msg = when {
+                            updatedNotas > 0 && updatedProducts > 0 -> "$updatedNotas nota & $updatedProducts produk diperbarui"
+                            updatedNotas > 0 -> "$updatedNotas nota diperbarui kategorinya"
+                            updatedProducts > 0 -> "$updatedProducts produk Master Produk disinkronkan"
+                            else -> "Semua nota & Master Produk sudah sesuai"
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                 }) {
                     Text("Terapkan Semua", color = AccentEmerald, fontWeight = FontWeight.Bold)
@@ -632,13 +698,19 @@ fun CategoryRulesSheet(
 @Composable
 private fun CategoryRuleEditDialog(
     initialRule: NotaCategoryRule?,
-    defaultPriority: Int,
+    initialCategoryName: String? = null,
     onDismiss: () -> Unit,
     onSave: (String, List<String>) -> Unit
 ) {
-    var categoryName by remember(initialRule) { mutableStateOf(initialRule?.categoryName ?: "") }
-    var keywordsText by remember(initialRule) {
-        mutableStateOf(initialRule?.keywords?.joinToString(", ") ?: "")
+    var categoryName by remember(initialRule, initialCategoryName) {
+        mutableStateOf(initialRule?.categoryName ?: initialCategoryName ?: "")
+    }
+    var keywordsText by remember(initialRule, initialCategoryName) {
+        mutableStateOf(
+            initialRule?.keywords?.joinToString(", ")
+                ?: initialCategoryName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                ?: ""
+        )
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -664,28 +736,28 @@ private fun CategoryRuleEditDialog(
                         categoryName = it
                         errorMessage = null
                     },
-                    placeholder = "Contoh: Tingwe, Grosir, Aksesoris",
+                    placeholder = "Contoh: Tembakau, Filter, Papir",
                     leadingIcon = Icons.Default.Category,
                     modifier = Modifier.testTag("rule_dialog_name_input")
                 )
 
                 Text(
-                    text = "Kata Kunci Barang (pisahkan dengan koma)",
+                    text = "Kata Kunci / Alias Barang (pisahkan dengan koma)",
                     style = NotaTheme.typography.label.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                     color = TextGray
                 )
                 NotaTextField(
                     value = keywordsText,
                     onValueChange = { keywordsText = it },
-                    placeholder = "Misal: tingwe surya, tingwe jarum, tingwe",
+                    placeholder = "Misal: tembakau, mbako",
                     modifier = Modifier.testTag("rule_dialog_keywords_input")
                 )
 
                 Text(
                     text = if (initialRule?.isDefaultFallback == true) {
-                        "Kategori ini menjadi kategori bawaan jika tidak ada kata kunci khusus lain yang cocok."
+                        "Kategori bawaan ini menampung barang yang tidak memiliki kata depan huruf atau tidak cocok aturan mana pun."
                     } else {
-                        "Saat membuat nota dengan salah satu kata kunci di atas, kategori otomatis dipilih (prioritas di atas Umum)."
+                        "Semua kategori dievaluasi tanpa urutan prioritas. Bila tidak cocok kata kunci, sistem otomatis memakai kata pertama nama barang."
                     },
                     style = NotaTheme.typography.label.copy(fontSize = 11.sp),
                     color = TextMuted

@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -116,7 +118,7 @@ import com.ekofebri.nota.utils.NotaCategoryEngine
 import com.ekofebri.nota.utils.ReceiptBitmapGenerator
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit, onEditClick: () -> Unit) {
     val context = LocalContext.current
@@ -131,7 +133,14 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showCategoryDialog by remember { mutableStateOf(false) }
     val isLunas = nota.status.equals("Lunas", ignoreCase = true)
-    val currentCategory = nota.resolvedCategory()
+    val sortedCategoryRules = remember(categoryRules) { NotaCategoryEngine.sortedRules(categoryRules) }
+    val categoryBreakdown = remember(nota, sortedCategoryRules) {
+        NotaCategoryEngine.breakdownNotaRevenueByCategory(
+            nota = nota,
+            sortedRules = sortedCategoryRules
+        )
+    }
+    val currentCategory = categoryBreakdown.orderedCategories.firstOrNull() ?: nota.resolvedCategory()
 
     if (showDeleteConfirmDialog) {
         val customerLabel = nota.customerName.ifBlank { "Pelanggan Umum" }
@@ -663,8 +672,9 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                     }
                 }
 
-                // KATEGORI NOTA (EDITABLE)
+                // KATEGORI NOTA (MULTI-KATEGORI OTOMATIS + EDITABLE)
                 val catAccent = NotaCategoryEngine.getCategoryAccentColor(currentCategory)
+                val resolvedDetailCategories = categoryBreakdown.orderedCategories.ifEmpty { listOf(currentCategory) }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -673,53 +683,88 @@ fun DetailNotaScreen(nota: Nota, viewModel: NotaViewModel, onDismiss: () -> Unit
                     colors = CardDefaults.cardColors(containerColor = ProCardSurface),
                     border = BorderStroke(1.dp, catAccent.copy(alpha = 0.35f))
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showCategoryDialog = true }
                             .padding(horizontal = 14.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Category,
-                                contentDescription = "Kategori Nota",
-                                tint = catAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "KATEGORI NOTA",
-                                    style = NotaTheme.typography.label.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.5.sp,
-                                        letterSpacing = 0.4.sp
-                                    ),
-                                    color = TextMuted
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Category,
+                                    contentDescription = "Kategori Nota",
+                                    tint = catAccent,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                                Column {
+                                    Text(
+                                        text = if (resolvedDetailCategories.size > 1) {
+                                            "KATEGORI NOTA (${resolvedDetailCategories.size} KATEGORI)"
+                                        } else {
+                                            "KATEGORI NOTA"
+                                        },
+                                        style = NotaTheme.typography.label.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.5.sp,
+                                            letterSpacing = 0.4.sp
+                                        ),
+                                        color = TextMuted
+                                    )
+                                    if (resolvedDetailCategories.size == 1) {
+                                        Text(
+                                            text = currentCategory,
+                                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
+                                            color = catAccent
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = catAccent.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, catAccent.copy(alpha = 0.4f))
+                            ) {
                                 Text(
-                                    text = currentCategory,
-                                    style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
-                                    color = catAccent
+                                    text = "Ubah",
+                                    style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                                    color = catAccent,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = catAccent.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, catAccent.copy(alpha = 0.4f))
-                        ) {
-                            Text(
-                                text = "Ubah",
-                                style = NotaTheme.typography.label.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
-                                color = catAccent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+
+                        if (resolvedDetailCategories.size > 1) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                resolvedDetailCategories.forEach { catName ->
+                                    val sub = categoryBreakdown.subtotalFor(catName)
+                                    val chipColor = NotaCategoryEngine.getCategoryAccentColor(catName)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = chipColor.copy(alpha = 0.15f),
+                                        border = BorderStroke(1.dp, chipColor.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = if (sub > 0L) "$catName • Rp ${formatCurrency(sub)}" else catName,
+                                            style = NotaTheme.typography.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                            color = chipColor,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

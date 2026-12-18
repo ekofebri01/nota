@@ -323,9 +323,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.19"
+        pInfo.versionName ?: "1.9.20"
     } catch (e: Exception) {
-        "1.9.19"
+        "1.9.20"
     }
 
     private val _githubRepo = MutableStateFlow(
@@ -392,15 +392,20 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 // ignore
             }
-            // Otomatis klasifikasikan kategori nota lama yang masih kosong
+            // Otomatis klasifikasikan kategori nota lama yang masih kosong & sinkronkan kategori Master Produk
             val categorizedCount = try {
                 backfillNotaCategoriesInternal(onlyEmpty = true)
             } catch (e: Exception) {
                 0
             }
+            val syncedProductsCount = try {
+                syncProductCategoriesInternal(_categoryRules.value)
+            } catch (e: Exception) {
+                0
+            }
             // Perform auto backup check/initialization if DB has items
             val existing = dao.getAllNotasDirect()
-            if (existing.isNotEmpty() || categorizedCount > 0) {
+            if (existing.isNotEmpty() || categorizedCount > 0 || syncedProductsCount > 0) {
                 performAutoBackup(showToast = false)
             }
         }
@@ -534,11 +539,28 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             emptyList()
         }
-        val base = if (parsed.isNotEmpty()) parsed else NotaCategoryEngine.defaultRules()
-        val withFallback = if (base.any { it.isDefaultFallback }) {
-            base
+        val cleaned = if (parsed.isNotEmpty()) {
+            parsed.map { rule ->
+                if (rule.isDefaultFallback && rule.id == "rule_umum") {
+                    val nonLegacy = rule.keywords.filterNot {
+                        it.trim().lowercase() in NotaCategoryEngine.LEGACY_UMUM_KEYWORDS
+                    }
+                    if (nonLegacy.size != rule.keywords.size) {
+                        rule.copy(keywords = nonLegacy)
+                    } else {
+                        rule
+                    }
+                } else {
+                    rule
+                }
+            }
         } else {
-            base + NotaCategoryEngine.defaultRules().last()
+            NotaCategoryEngine.defaultRules()
+        }
+        val withFallback = if (cleaned.any { it.isDefaultFallback }) {
+            cleaned
+        } else {
+            cleaned + NotaCategoryEngine.defaultRules().last()
         }
         return NotaCategoryEngine.sortedRules(withFallback)
     }
@@ -584,7 +606,10 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         saveCategoryRulesInternal(current)
-        viewModelScope.launch { performAutoBackup(showToast = false) }
+        viewModelScope.launch(Dispatchers.IO) {
+            syncProductCategoriesInternal(_categoryRules.value)
+            performAutoBackup(showToast = false)
+        }
     }
 
     fun deleteCategoryRule(ruleId: String) {
@@ -592,29 +617,42 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         if (target.isDefaultFallback) return
         val updated = _categoryRules.value.filterNot { it.id == ruleId }
         saveCategoryRulesInternal(updated)
-        viewModelScope.launch { performAutoBackup(showToast = false) }
-    }
-
-    fun moveCategoryRulePriority(ruleId: String, moveUp: Boolean) {
-        val nonFallback = _categoryRules.value.filter { !it.isDefaultFallback }.toMutableList()
-        val fallback = _categoryRules.value.filter { it.isDefaultFallback }
-        val idx = nonFallback.indexOfFirst { it.id == ruleId }
-        if (idx == -1) return
-        val targetIdx = if (moveUp) idx - 1 else idx + 1
-        if (targetIdx !in nonFallback.indices) return
-        val swapped = nonFallback.removeAt(idx)
-        nonFallback.add(targetIdx, swapped)
-        val total = nonFallback.size
-        val reweighted = nonFallback.mapIndexed { i, rule ->
-            rule.copy(priority = 100 + (total - i) * 10)
+        viewModelScope.launch(Dispatchers.IO) {
+            syncProductCategoriesInternal(_categoryRules.value)
+            performAutoBackup(showToast = false)
         }
-        saveCategoryRulesInternal(reweighted + fallback)
-        viewModelScope.launch { performAutoBackup(showToast = false) }
     }
 
     fun resetDefaultCategoryRules() {
         saveCategoryRulesInternal(NotaCategoryEngine.defaultRules())
-        viewModelScope.launch { performAutoBackup(showToast = false) }
+        viewModelScope.launch(Dispatchers.IO) {
+            syncProductCategoriesInternal(_categoryRules.value)
+            performAutoBackup(showToast = false)
+        }
+    }
+
+    private suspend fun syncProductCategoriesInternal(rules: List<NotaCategoryRule>): Int {
+        val allProducts = productDao.getAllProductsDirect()
+        if (allProducts.isEmpty()) return 0
+        val sortedRules = NotaCategoryEngine.sortedRules(rules)
+        val fallbackCat = NotaCategoryEngine.getFallbackCategory(sortedRules)
+        val canonicalMap = NotaCategoryEngine.buildCanonicalCategoryMap(sortedRules)
+        val updatedProducts = mutableListOf<ProductEntity>()
+        for (entity in allProducts) {
+            val resolvedCat = NotaCategoryEngine.resolveItemCategory(
+                itemName = entity.name,
+                sortedRules = sortedRules,
+                fallbackCategory = fallbackCat,
+                canonicalCategoryMap = canonicalMap
+            )
+            if (resolvedCat != entity.category.trim()) {
+                updatedProducts.add(entity.copy(category = resolvedCat))
+            }
+        }
+        if (updatedProducts.isNotEmpty()) {
+            productDao.insertProducts(updatedProducts)
+        }
+        return updatedProducts.size
     }
 
     private suspend fun backfillNotaCategoriesInternal(onlyEmpty: Boolean): Int {
@@ -649,14 +687,18 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
         return updatedCount
     }
 
-    fun applyCategoryRulesToExistingNotas(onlyEmpty: Boolean = true, onComplete: (Int) -> Unit = {}) {
+    fun applyCategoryRulesAndSyncProducts(
+        onlyEmpty: Boolean = true,
+        onComplete: (updatedNotas: Int, updatedProducts: Int) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val updated = backfillNotaCategoriesInternal(onlyEmpty = onlyEmpty)
-            if (updated > 0) {
+            val updatedProducts = syncProductCategoriesInternal(_categoryRules.value)
+            val updatedNotas = backfillNotaCategoriesInternal(onlyEmpty = onlyEmpty)
+            if (updatedNotas > 0 || updatedProducts > 0) {
                 performAutoBackup(showToast = false)
             }
             withContext(Dispatchers.Main) {
-                onComplete(updated)
+                onComplete(updatedNotas, updatedProducts)
             }
         }
     }
@@ -1073,9 +1115,17 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            val activeRules = _categoryRules.value
+            val resolvedCategory = product.category.trim().ifBlank {
+                NotaCategoryEngine.inferProductCategory(
+                    productName = cleanName,
+                    rules = activeRules,
+                    fallback = NotaCategoryEngine.getFallbackCategory(activeRules)
+                )
+            }
             val id = if (product.id.isBlank()) "PROD_${System.currentTimeMillis()}" else product.id
             val finalCode = if (product.code.isNotBlank()) product.code.trim() else {
-                val catPrefix = if (product.category.isNotBlank()) product.category.take(3).uppercase() else "PRD"
+                val catPrefix = if (resolvedCategory.isNotBlank()) resolvedCategory.take(3).uppercase() else "PRD"
                 val namePrefix = cleanName.take(3).uppercase()
                 "$catPrefix-$namePrefix-${System.currentTimeMillis().toString().takeLast(3)}"
             }
@@ -1085,7 +1135,7 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
                 name = cleanName,
                 price = product.price,
                 unit = product.unit.trim().ifBlank { "Pcs" },
-                category = product.category.trim(),
+                category = resolvedCategory,
                 code = finalCode,
                 createdAt = if (product.createdAt > 0) product.createdAt else System.currentTimeMillis()
             )

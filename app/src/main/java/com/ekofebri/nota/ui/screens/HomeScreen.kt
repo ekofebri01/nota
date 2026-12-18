@@ -10,6 +10,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -238,14 +240,18 @@ fun HomeScreen(
     val productCategoryMap = remember(products) {
         NotaCategoryEngine.buildProductCategoryLookup(products)
     }
-    val notaBreakdownMap = remember(notas, productCategoryMap, sortedCategoryRules, fallbackCategory) {
+    val canonicalCategoryMap = remember(sortedCategoryRules) {
+        NotaCategoryEngine.buildCanonicalCategoryMap(sortedCategoryRules)
+    }
+    val notaBreakdownMap = remember(notas, productCategoryMap, sortedCategoryRules, fallbackCategory, canonicalCategoryMap) {
         notas.associate { nota ->
             nota.id to NotaCategoryEngine.breakdownNotaRevenueByCategory(
                 nota = nota,
                 productCategoryMap = productCategoryMap,
                 sortedRules = sortedCategoryRules,
                 fallbackCategory = fallbackCategory,
-                notaFallbackSubtotal = nota.calculateSubtotal()
+                notaFallbackSubtotal = nota.calculateSubtotal(),
+                canonicalCategoryMap = canonicalCategoryMap
             )
         }
     }
@@ -1329,6 +1335,7 @@ fun HomeSearchBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NotaItemCard(
     nota: Nota,
@@ -1514,6 +1521,19 @@ fun NotaItemCard(
                         }
                     }
 
+                    val resolvedCategories = categoryBreakdown?.orderedCategories?.takeIf { it.isNotEmpty() }
+                        ?: listOf(nota.resolvedCategory())
+                    val prioritizedCategories = if (
+                        selectedCategoryFilter != "Semua" &&
+                        resolvedCategories.any { it.equals(selectedCategoryFilter, ignoreCase = true) }
+                    ) {
+                        val matched = resolvedCategories.first { it.equals(selectedCategoryFilter, ignoreCase = true) }
+                        listOf(matched) + resolvedCategories.filterNot { it.equals(selectedCategoryFilter, ignoreCase = true) }
+                    } else {
+                        resolvedCategories
+                    }
+                    val isMultiCategory = prioritizedCategories.size > 1
+
                     Spacer(modifier = Modifier.height(5.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1533,48 +1553,20 @@ fun NotaItemCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val resolvedCategories = categoryBreakdown?.orderedCategories?.takeIf { it.isNotEmpty() }
-                                ?: listOf(nota.resolvedCategory())
-                            val prioritizedCategories = if (
-                                selectedCategoryFilter != "Semua" &&
-                                resolvedCategories.any { it.equals(selectedCategoryFilter, ignoreCase = true) }
-                            ) {
-                                val matched = resolvedCategories.first { it.equals(selectedCategoryFilter, ignoreCase = true) }
-                                listOf(matched) + resolvedCategories.filterNot { it.equals(selectedCategoryFilter, ignoreCase = true) }
-                            } else {
-                                resolvedCategories
-                            }
-                            val visibleCategories = prioritizedCategories.take(2)
-                            val extraCategoryCount = (prioritizedCategories.size - visibleCategories.size).coerceAtLeast(0)
-
-                            visibleCategories.forEach { catName ->
-                                val catColor = NotaCategoryEngine.getCategoryAccentColor(catName)
+                            if (!isMultiCategory) {
+                                val singleCat = prioritizedCategories.first()
+                                val catColor = NotaCategoryEngine.getCategoryAccentColor(singleCat)
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
                                     color = catColor.copy(alpha = 0.16f),
                                     border = BorderStroke(1.dp, catColor.copy(alpha = 0.35f))
                                 ) {
                                     Text(
-                                        text = catName,
+                                        text = singleCat,
                                         style = NotaTheme.typography.label.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                         color = catColor,
                                         maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            if (extraCategoryCount > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = ProCardSurfaceLight,
-                                    border = BorderStroke(1.dp, ProBorder)
-                                ) {
-                                    Text(
-                                        text = "+$extraCategoryCount",
-                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                                        color = TextGray,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -1599,6 +1591,32 @@ fun NotaItemCard(
                                     color = statusColor,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
+                            }
+                        }
+                    }
+
+                    if (isMultiCategory) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            prioritizedCategories.forEach { catName ->
+                                val catColor = NotaCategoryEngine.getCategoryAccentColor(catName)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = catColor.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, catColor.copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        text = catName,
+                                        style = NotaTheme.typography.label.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                                        color = catColor,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }

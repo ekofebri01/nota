@@ -4,6 +4,14 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.20] — Kategori Otomatis Nama Depan Barang & Tanpa Prioritas (2026-12-17)
+- **Kategori Otomatis dari Nama Depan Barang & Kata Kunci Tanpa Prioritas**: Pencocokan kategori barang kini mengecek aturan kata kunci alias terlebih dahulu lalu otomatis mengambil kata pertama dari nama barang tanpa bergantung pada urutan prioritas (`#1`/`#2`).
+- **Multi-Kategori dalam Satu Nota untuk Omzet Terpisah**: Satu nota campuran dapat menampilkan beberapa badge kategori sekaligus di kartu **Riwayat Nota** dan rincian **Kategori Nota** di **Detail Nota**, sementara perhitungan omzet dan tagihan tetap dipisah per item ke tiap kategorinya masing-masing.
+- **Sinkronisasi Otomatis Master Produk & Bersihkan Data Lama**: Kategori di **Master Produk** otomatis diperbarui mengikuti nama depan barang atau aturan kata kunci (termasuk membersihkan kata kunci bawaan lama pada aturan `Umum` yang sempat menyedot item), dan kategori barang baru otomatis terisi saat disimpan.
+- **Tampilan Baru Halaman Kategori Nota & Aturan**: Menghapus nomor urut prioritas `#1/#2` dan tombol panah naik/turun, serta menambahkan bagian **Semua Kategori Nota** yang menampilkan seluruh kategori terdeteksi otomatis agar mudah diketuk untuk menambah alias kata kunci.
+
+---
+
 ## [v1.9.19] — Pemisahan Omzet per Kategori Barang (2026-12-17)
 - **Omzet & Tagihan Terpisah per Item Barang**: Menambahkan pemecahan kategori hingga level tiap item dalam nota (`NotaCategoryBreakdown`) untuk **Ringkasan Keuangan**, pill kategori, dan **Grafik Penjualan Bulanan** agar nota yang berisi barang campuran (misalnya Tembakau, Papir, dan Filter sekaligus) menyumbang nominal tepat ke kategorinya masing-masing tanpa tercampur.
 - **Prioritas Master Produk lalu Kata Kunci**: Kategori tiap item dibaca secara dinamis dari **Master Produk** terlebih dahulu sebelum mencocokkan **Aturan Kata Kunci**, sekaligus mencegah produk baru yang otomatis tercatat mewarisi kategori dari item lain di nota yang sama.

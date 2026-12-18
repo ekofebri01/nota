@@ -157,16 +157,22 @@ fun QuickNotaPickerSheet(
 
     val filteredNotas = remember(notas, searchQuery) {
         val q = searchQuery.trim().lowercase()
+        val defaultRules = com.ekofebri.nota.utils.NotaCategoryEngine.defaultRules()
         val base = if (q.isEmpty()) {
             notas
         } else {
             notas.filter { nota ->
+                val itemCats = com.ekofebri.nota.utils.NotaCategoryEngine.breakdownNotaRevenueByCategory(
+                    nota = nota,
+                    sortedRules = defaultRules
+                ).orderedCategories
                 nota.customerName.lowercase().contains(q) ||
                     nota.referenceCode.lowercase().contains(q) ||
                     nota.date.lowercase().contains(q) ||
                     nota.total.lowercase().contains(q) ||
                     nota.notes.lowercase().contains(q) ||
                     nota.resolvedCategory().lowercase().contains(q) ||
+                    itemCats.any { it.lowercase().contains(q) } ||
                     nota.items.any { it.name.lowercase().contains(q) }
             }
         }

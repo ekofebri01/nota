@@ -686,7 +686,7 @@ fun NotebookSettingsIndexPage(
                 icon = Icons.Default.Category,
                 accentColor = AccentCyan,
                 title = "Kategori Nota & Aturan",
-                subtitle = "${categoryRules.size} aturan aktif • Kata kunci otomatis",
+                subtitle = "Otomatis dari nama depan barang & alias",
                 onClick = { onOpenPage(NotebookPage.CATEGORY_RULES) },
                 testTag = "notebook_settings_category_rules"
             )

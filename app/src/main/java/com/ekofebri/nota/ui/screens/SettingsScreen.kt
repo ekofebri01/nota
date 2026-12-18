@@ -524,7 +524,7 @@ fun SettingsScreen(
                         SettingsItem(
                             icon = Icons.Default.Category,
                             title = "Kategori Nota & Aturan Otomatis",
-                            subtitle = "${categoryRules.size} aturan aktif • Atur kata kunci (Tingwe, Umum) & terapkan ke nota lama",
+                            subtitle = "${categoryRules.size} aturan alias • Otomatis dari kata pertama nama barang",
                             onClick = { showCategoryRules = true }
                         )
                     }
