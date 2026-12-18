@@ -68,7 +68,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
       - name: Verify Android SDK & accept licenses
         run: |
@@ -86,11 +85,10 @@ jobs:
             fi
           fi
 
-      - name: Set up Gradle 9.9.3
+      - name: Set up Gradle 9.9.4
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '9.9.3'
-          cache-disabled: true
+          gradle-version: '9.9.4'
 
       - name: Prepare build keystore
         run: |
@@ -117,7 +115,7 @@ jobs:
           fi
 
       - name: Build Release APK
-        run: gradle assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Sign & verify APK (use Upload Key secret if configured)
         id: apk_output

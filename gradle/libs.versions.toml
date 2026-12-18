@@ -1,6 +1,6 @@
 [versions]
-agp = "8.5.2"
-kotlin = "1.9.24"
+agp = "9.1.1"
+kotlin = "2.4.21"
 coreKtx = "1.13.1"
 junit = "4.13.2"
 junitVersion = "1.2.1"
@@ -8,9 +8,9 @@ espressoCore = "3.6.1"
 lifecycleRuntimeKtx = "2.8.4"
 activityCompose = "1.9.1"
 composeBom = "2024.06.00"
-serialization = "1.6.3"
-room = "2.6.1"
-ksp = "1.9.24-1.0.20"
+serialization = "1.13.0"
+room = "2.8.5"
+ksp = "2.3.16"
 coil = "2.6.0"
 cropper = "4.3.0"
 vico = "1.15.0"
@@ -40,6 +40,6 @@ vico-core = { group = "com.patrykandpatrick.vico", name = "core", version.ref = 
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
