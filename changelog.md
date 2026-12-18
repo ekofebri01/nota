@@ -4,6 +4,12 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.22] — Pembaruan Aplikasi (2026-12-18)
+- build: upgrade Gradle, AGP, Kotlin, and dependencies
+- feat(app): release v1.9.22 with performance optimizations
+
+---
+
 ## [v1.9.21] — Kategori Murni Kata Pertama & Ringkasan Panel Spiral (2026-12-17)
 - **Kategorisasi Murni Kata Pertama Nama Produk**: Menghapus pencocokan aturan kata kunci agar kata di tengah atau belakang nama produk tidak salah membelokkan kategori (misalnya *Tingwe Samsu Filter 10k* masuk ke **Tingwe**, sedangkan *Filter Reguler* masuk ke **Filter**).
 - **Sinkronisasi Penuh Master Produk & Form Produk**: Kategori di **Master Produk** selalu diturunkan dan diperbarui otomatis dari kata pertama saat produk disimpan, diimpor, maupun saat aplikasi dibuka, lengkap dengan pratinjau kategori otomatis di formulir produk serta penyederhanaan halaman **Kategori Nota Otomatis**.
