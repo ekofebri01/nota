@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.23] — Pembaruan Aplikasi (2026-12-19)
+- feat(notification): upgrade quick notification to top priority silent channel
+
+---
+
 ## [v1.9.22] — Pembaruan Aplikasi (2026-12-18)
 - build: upgrade Gradle, AGP, Kotlin, and dependencies
 - feat(app): release v1.9.22 with performance optimizations
