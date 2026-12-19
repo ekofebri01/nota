@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.23",
+    "icon": "new_releases",
+    "title": "Notifikasi Pintas Prioritas Atas & Upgrade Build Modern (v1.9.23)",
+    "description": "Notifikasi Pintas (+ Buat Nota & Ambil Nota) kini dipindahkan ke saluran prioritas atas yang tetap senyap tanpa suara/getar agar selalu lebih mudah dijangkau di bagian atas panel notifikasi, lengkap dengan pintasan Atur Prioritas Sistem di Pengaturan. Sistem build juga diperbarui penuh ke Gradle 9.9.4, AGP 9.1.1, Kotlin 2.4.21, KSP 2.3.16, dan Room 2.8.5 tanpa mengubah fitur maupun data yang tersimpan."
+  },
+  {
     "version": "1.9.22",
     "icon": "date_range",
     "title": "Optimasi Performa Menyeluruh & Kalender Kustom Bertema (v1.9.22)",

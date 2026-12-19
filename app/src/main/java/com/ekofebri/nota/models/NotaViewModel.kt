@@ -323,9 +323,9 @@ class NotaViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentAppVersion: String = try {
         val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-        pInfo.versionName ?: "1.9.22"
+        pInfo.versionName ?: "1.9.23"
     } catch (e: Exception) {
-        "1.9.22"
+        "1.9.23"
     }
 
     private val _githubRepo = MutableStateFlow(

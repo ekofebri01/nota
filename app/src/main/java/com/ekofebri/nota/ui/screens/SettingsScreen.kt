@@ -1,5 +1,6 @@
 package com.ekofebri.nota.ui.screens
 
+import com.ekofebri.nota.service.NotificationActionService
 import com.ekofebri.nota.ui.theme.ambientGlow
 import android.Manifest
 import android.content.Context
@@ -671,55 +672,94 @@ fun SettingsScreen(
                                 if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.55f) else ProBorder
                             )
                         ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.18f) else NotaTheme.colors.brandPrimary.copy(alpha = 0.15f),
-                                    modifier = Modifier.size(42.dp)
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (quickNotifEnabled) AccentEmerald.copy(alpha = 0.18f) else NotaTheme.colors.brandPrimary.copy(alpha = 0.15f),
+                                        modifier = Modifier.size(42.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = if (quickNotifEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                                                contentDescription = "Notifikasi Pintas",
+                                                tint = if (quickNotifEnabled) AccentEmerald else NotaTheme.colors.brandPrimary,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Notifikasi Pintas",
+                                            style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                                            color = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (quickNotifEnabled) {
+                                                "Aktif di prioritas atas (senyap) • + Buat Nota & Ambil Nota"
+                                            } else {
+                                                "Tampilkan pintasan cepat nota di bar notifikasi (cocok saat chat WhatsApp)"
+                                            },
+                                            style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
+                                            color = if (quickNotifEnabled) AccentEmerald else TextGray
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Switch(
+                                        checked = quickNotifEnabled,
+                                        onCheckedChange = toggleQuickNotif,
+                                        modifier = Modifier.testTag("settings_quick_notification_switch"),
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = AccentEmerald,
+                                            uncheckedThumbColor = TextGray,
+                                            uncheckedTrackColor = ProBackground,
+                                            uncheckedBorderColor = ProBorder
+                                        )
+                                    )
+                                }
+                                if (quickNotifEnabled) {
+                                    HorizontalDivider(color = ProBorder.copy(alpha = 0.6f))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable {
+                                                NotificationActionService.openChannelSettings(context)
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                                            .testTag("settings_quick_notification_priority_button"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Icon(
-                                            imageVector = if (quickNotifEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                            contentDescription = "Notifikasi Pintas",
-                                            tint = if (quickNotifEnabled) AccentEmerald else NotaTheme.colors.brandPrimary,
-                                            modifier = Modifier.size(22.dp)
+                                            imageVector = Icons.Default.PushPin,
+                                            contentDescription = "Atur Prioritas Sistem",
+                                            tint = AccentEmerald,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "Atur Prioritas Sistem",
+                                            style = NotaTheme.typography.label.copy(
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = Color.White,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = TextGray,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Notifikasi Pintas",
-                                        style = NotaTheme.typography.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                                        color = Color.White
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (quickNotifEnabled) {
-                                            "Aktif • Pintasan + Buat Nota & Ambil Nota di bar notifikasi"
-                                        } else {
-                                            "Tampilkan pintasan cepat nota di bar notifikasi (cocok saat chat WhatsApp)"
-                                        },
-                                        style = NotaTheme.typography.label.copy(fontSize = 11.5.sp),
-                                        color = if (quickNotifEnabled) AccentEmerald else TextGray
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Switch(
-                                    checked = quickNotifEnabled,
-                                    onCheckedChange = toggleQuickNotif,
-                                    modifier = Modifier.testTag("settings_quick_notification_switch"),
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = AccentEmerald,
-                                        uncheckedThumbColor = TextGray,
-                                        uncheckedTrackColor = ProBackground,
-                                        uncheckedBorderColor = ProBorder
-                                    )
-                                )
                             }
                         }
 

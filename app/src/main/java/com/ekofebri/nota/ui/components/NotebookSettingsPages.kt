@@ -351,7 +351,7 @@ fun NotebookMainMenuPage(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (quickNotificationEnabled) "Aktif di bar status" else "Pintasan cepat buat nota",
+                            text = if (quickNotificationEnabled) "Aktif di prioritas atas (senyap)" else "Pintasan cepat buat nota",
                             style = NotaTheme.typography.label.copy(fontSize = 11.sp),
                             color = if (quickNotificationEnabled) AccentEmerald else TextGray,
                             maxLines = 1,

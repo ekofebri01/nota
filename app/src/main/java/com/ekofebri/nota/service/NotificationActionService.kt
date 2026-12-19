@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -38,7 +39,8 @@ class NotificationActionService : Service() {
     }
 
     companion object {
-        const val CHANNEL_ID = "nota_pintas_channel"
+        const val LEGACY_CHANNEL_ID = "nota_pintas_channel"
+        const val CHANNEL_ID = "nota_pintas_top_channel"
         const val NOTIFICATION_ID = 1001
 
         private const val PREFS_NAME = "nota_pro_prefs"
@@ -162,11 +164,14 @@ class NotificationActionService : Service() {
                         .bigText(context.getString(R.string.quick_notif_big_text))
                 )
                 .setOngoing(true)
-                .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setLocalOnly(true)
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(false)
+                .setSortKey("0")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(createNotaPendingIntent)
                 .setDeleteIntent(dismissedPendingIntent)
@@ -186,21 +191,59 @@ class NotificationActionService : Service() {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         }
 
+        fun openChannelSettings(context: Context) {
+            ensureChannel(context)
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+                }
+            } else {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra("app_package", context.packageName)
+                    putExtra("app_uid", context.applicationInfo.uid)
+                }
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                val fallback = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    context.startActivity(fallback)
+                } catch (_: Exception) {
+                    // ignore if system settings cannot be launched
+                }
+            }
+        }
+
         private fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                     ?: return
+                try {
+                    if (manager.getNotificationChannel(LEGACY_CHANNEL_ID) != null) {
+                        manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+                    }
+                } catch (_: Exception) {
+                    // ignore cleanup failure on OEM ROMs
+                }
                 val existing = manager.getNotificationChannel(CHANNEL_ID)
                 if (existing == null) {
                     val channel = NotificationChannel(
                         CHANNEL_ID,
                         context.getString(R.string.quick_notif_channel_name),
-                        NotificationManager.IMPORTANCE_LOW
+                        NotificationManager.IMPORTANCE_DEFAULT
                     ).apply {
                         description = context.getString(R.string.quick_notif_channel_desc)
+                        setSound(null, null)
                         setShowBadge(false)
                         enableLights(false)
                         enableVibration(false)
+                        lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
                     }
                     manager.createNotificationChannel(channel)
                 }
