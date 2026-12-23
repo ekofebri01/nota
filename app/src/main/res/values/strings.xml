@@ -14,4 +14,7 @@
     <string name="shortcut_create_nota_long">Buat Nota Baru</string>
     <string name="shortcut_pick_nota_short">Ambil Nota</string>
     <string name="shortcut_pick_nota_long">Ambil Nota Cepat</string>
+    <string name="quick_tile_added_msg">Ubin \"%1$s\" berhasil ditambahkan ke panel atas!</string>
+    <string name="quick_tile_already_added_msg">Ubin \"%1$s\" sudah terpasang di panel atas</string>
+    <string name="quick_tile_manual_hint">Tarik panel cepat atas → ketuk Edit (pensil) → seret ubin \"%1$s\" ke baris paling atas</string>
 </resources>

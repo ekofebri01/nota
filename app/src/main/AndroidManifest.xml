@@ -55,6 +55,28 @@
             android:name=".service.NotificationActionReceiver"
             android:exported="false" />
 
+        <service
+            android:name=".service.CreateNotaTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_create_nota"
+            android:label="@string/shortcut_create_nota_short"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".service.PickNotaTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_pick_nota"
+            android:label="@string/shortcut_pick_nota_short"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

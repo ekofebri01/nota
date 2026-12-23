@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.24",
+    "icon": "new_releases",
+    "title": "Ubin Cepat Panel Atas & Tombol Notifikasi 1-Ketuk (v1.9.24)",
+    "description": "Kini tersedia 2 Quick Settings Tile (Buat Nota & Ambil Nota) yang bisa dipasang langsung di baris ikon paling atas panel notifikasi melalui menu Pengaturan agar selalu berada di atas WhatsApp dan notifikasi lain. Tampilan Notifikasi Pintas yang terlipat juga diperbarui sehingga tombol + Buat Nota dan Ambil Nota langsung terlihat dan bisa ditekan sekali ketuk tanpa perlu diperluas."
+  },
+  {
     "version": "1.9.23",
     "icon": "new_releases",
     "title": "Notifikasi Pintas Prioritas Atas & Upgrade Build Modern (v1.9.23)",

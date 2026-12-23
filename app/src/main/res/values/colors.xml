@@ -1,0 +1,8 @@
+<resources>
+    <color name="notif_quick_title">#111827</color>
+    <color name="notif_quick_subtitle">#4B5563</color>
+    <color name="notif_btn_create_bg">#3B5BFF</color>
+    <color name="notif_btn_pick_bg">#0F9D73</color>
+    <color name="notif_btn_disable_bg">#E5E7EB</color>
+    <color name="notif_btn_disable_text">#374151</color>
+</resources>

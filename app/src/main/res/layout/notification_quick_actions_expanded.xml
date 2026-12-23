@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="2dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/txt_quick_notif_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/quick_notif_text"
+        android:textColor="@color/notif_quick_subtitle"
+        android:textSize="12sp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:layout_marginBottom="8dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/btn_quick_create_nota"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1.15"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_notif_btn_create"
+            android:gravity="center"
+            android:text="@string/quick_notif_action_create"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/btn_quick_pick_nota"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_notif_btn_pick"
+            android:gravity="center"
+            android:text="@string/quick_notif_action_pick"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/btn_quick_disable_notif"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/bg_notif_btn_disable"
+            android:gravity="center"
+            android:text="@string/quick_notif_action_disable"
+            android:textColor="@color/notif_btn_disable_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+
+    </LinearLayout>
+
+</LinearLayout>

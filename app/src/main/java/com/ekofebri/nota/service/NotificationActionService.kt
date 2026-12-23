@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -155,14 +156,23 @@ class NotificationActionService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val collapsedView = RemoteViews(context.packageName, R.layout.notification_quick_actions).apply {
+                setOnClickPendingIntent(R.id.btn_quick_create_nota, createNotaPendingIntent)
+                setOnClickPendingIntent(R.id.btn_quick_pick_nota, pickNotaPendingIntent)
+            }
+            val expandedView = RemoteViews(context.packageName, R.layout.notification_quick_actions_expanded).apply {
+                setOnClickPendingIntent(R.id.btn_quick_create_nota, createNotaPendingIntent)
+                setOnClickPendingIntent(R.id.btn_quick_pick_nota, pickNotaPendingIntent)
+                setOnClickPendingIntent(R.id.btn_quick_disable_notif, disablePendingIntent)
+            }
+
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_nota)
                 .setContentTitle(context.getString(R.string.quick_notif_title))
                 .setContentText(context.getString(R.string.quick_notif_text))
-                .setStyle(
-                    NotificationCompat.BigTextStyle()
-                        .bigText(context.getString(R.string.quick_notif_big_text))
-                )
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(collapsedView)
+                .setCustomBigContentView(expandedView)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
@@ -175,9 +185,6 @@ class NotificationActionService : Service() {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(createNotaPendingIntent)
                 .setDeleteIntent(dismissedPendingIntent)
-                .addAction(0, context.getString(R.string.quick_notif_action_create), createNotaPendingIntent)
-                .addAction(0, context.getString(R.string.quick_notif_action_pick), pickNotaPendingIntent)
-                .addAction(0, context.getString(R.string.quick_notif_action_disable), disablePendingIntent)
 
             return try {
                 NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())

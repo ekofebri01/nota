@@ -1,6 +1,10 @@
 package com.ekofebri.nota.ui.screens
 
+import com.ekofebri.nota.R
+import com.ekofebri.nota.service.CreateNotaTileService
 import com.ekofebri.nota.service.NotificationActionService
+import com.ekofebri.nota.service.PickNotaTileService
+import com.ekofebri.nota.service.QuickTileHelper
 import com.ekofebri.nota.ui.theme.ambientGlow
 import android.Manifest
 import android.content.Context
@@ -722,6 +726,88 @@ fun SettingsScreen(
                                             uncheckedBorderColor = ProBorder
                                         )
                                     )
+                                }
+                                HorizontalDivider(color = ProBorder.copy(alpha = 0.6f))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Pintasan Paling Atas (Panel Cepat)",
+                                        style = NotaTheme.typography.label.copy(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = TextGray
+                                    )
+                                    Text(
+                                        text = "Pasang ubin di baris ikon atas (sejajar Wi-Fi) agar selalu berada di atas WhatsApp & notifikasi lain",
+                                        style = NotaTheme.typography.label.copy(fontSize = 11.sp),
+                                        color = TextGray.copy(alpha = 0.85f)
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                QuickTileHelper.requestAddTile(
+                                                    context = context,
+                                                    serviceClass = CreateNotaTileService::class.java,
+                                                    labelResId = R.string.shortcut_create_nota_short,
+                                                    iconResId = R.drawable.ic_tile_create_nota
+                                                )
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_add_tile_create_button"),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = NotaTheme.colors.brandPrimary,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Text(
+                                                text = "Ubin Buat Nota",
+                                                style = NotaTheme.typography.label.copy(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Button(
+                                            onClick = {
+                                                QuickTileHelper.requestAddTile(
+                                                    context = context,
+                                                    serviceClass = PickNotaTileService::class.java,
+                                                    labelResId = R.string.shortcut_pick_nota_short,
+                                                    iconResId = R.drawable.ic_tile_pick_nota
+                                                )
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_add_tile_pick_button"),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = AccentEmerald,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Text(
+                                                text = "Ubin Ambil Nota",
+                                                style = NotaTheme.typography.label.copy(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                                 if (quickNotifEnabled) {
                                     HorizontalDivider(color = ProBorder.copy(alpha = 0.6f))
