@@ -4,6 +4,11 @@ Catatan lengkap perkembangan dan pembaruan aplikasi **Nota Kasir Pro** dari awal
 
 ---
 
+## [v1.9.24] — Pembaruan Aplikasi (2026-12-23)
+- feat(notification): add quick settings tiles and 1-tap notification actions
+
+---
+
 ## [v1.9.23] — Pembaruan Aplikasi (2026-12-19)
 - feat(notification): upgrade quick notification to top priority silent channel
 
